@@ -388,18 +388,28 @@ class Simulation:
         # 個体群の初期化
         self.organisms: List[Organism] = []
         for _ in range(org_config["initial_population"]):
-            if paired_initialization and initial_placement_mode == "uniform":
-                x = int(initial_placement_rng.integers(0, env_config["width"]))
-                y = int(initial_placement_rng.integers(0, env_config["height"]))
+            if paired_initialization:
+                # Use the separate position RNG for every paired placement
+                # mode. Controlled founders must not consume unused draws
+                # from the global RNG: otherwise changing initial positions
+                # also shifts all subsequent behavioral random decisions.
+                if initial_placement_candidates_list is not None:
+                    index = int(initial_placement_rng.integers(
+                        len(initial_placement_candidates_list)
+                    ))
+                    x, y = initial_placement_candidates_list[index]
+                else:
+                    x = int(initial_placement_rng.integers(0, env_config["width"]))
+                    y = int(initial_placement_rng.integers(0, env_config["height"]))
             else:
+                # Preserve the legacy unpaired initialization behavior.
                 x = np.random.randint(0, env_config["width"])
                 y = np.random.randint(0, env_config["height"])
-            # STEP3 controlled modes still override positions below.
-            if initial_placement_candidates_list is not None:
-                index = int(initial_placement_rng.integers(
-                    len(initial_placement_candidates_list)
-                ))
-                x, y = initial_placement_candidates_list[index]
+                if initial_placement_candidates_list is not None:
+                    index = int(initial_placement_rng.integers(
+                        len(initial_placement_candidates_list)
+                    ))
+                    x, y = initial_placement_candidates_list[index]
 
             # 個体固有の寿命を生成
             lifespan = self._sample_lifespan()
