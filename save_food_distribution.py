@@ -15,18 +15,20 @@ output_dir = ROOT / "results" / "thesis_figures"
 output_dir.mkdir(parents=True, exist_ok=True)
 
 
-def save_food_distribution(env_mode, output_name):
+def save_food_distribution(
+    env_mode,
+    output_name,
+    config_name="default.yaml",
+):
 
     # 設定ファイルの読み込み
-    with (ROOT / "configs/default.yaml").open(
+    with (ROOT / "configs" / config_name).open(
         encoding="utf-8"
     ) as f:
         config = yaml.safe_load(f)
 
     # 環境設定
     config["environment"]["mode"] = env_mode
-    config["environment"]["patch_count"] = 4
-    config["environment"]["patch_radius"] = 7.0
     config["environment"]["initial_food_count"] = 500
 
     # 時間変動なし
@@ -88,4 +90,11 @@ if __name__ == "__main__":
     save_food_distribution(
         "patch",
         "step0_patch4_food_only.png",
+    )
+
+        # 16パッチ環境
+    save_food_distribution(
+        "patch",
+        "step0_patch16_food_only.png",
+        config_name="patch16.yaml",
     )
