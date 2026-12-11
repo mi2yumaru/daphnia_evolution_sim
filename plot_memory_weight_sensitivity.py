@@ -58,9 +58,9 @@ plt.rcParams.update({
 
 fig, axes = plt.subplots(
     1,
-    2,
-    figsize=(11, 4.8),
-    sharey=True,
+    3,
+    figsize=(15, 4.8),
+    sharey=False,
 )
 
 
@@ -101,6 +101,12 @@ metrics = [
         "mean": "mean_move_rate_last_year_mean",
         "std": "mean_move_rate_last_year_std",
     },
+    {
+        "title": "(c) Feeding after movement",
+        "ylabel": "Mean feeding-after-move rate",
+        "mean": "mean_eat_after_move_rate_last_year_mean",
+        "std": "mean_eat_after_move_rate_last_year_std",
+    },
 ]
 
 
@@ -140,12 +146,17 @@ for ax, metric in zip(axes, metrics):
     ax.set_xticks([0.0, 0.2, 0.3, 0.5])
 
     ax.set_xlim(-0.03, 0.53)
-    ax.set_ylim(0, 0.65)
-
-    ax.set_yticks([
-        0.0, 0.1, 0.2, 0.3,
-        0.4, 0.5, 0.6
-    ])
+    if metric["title"].startswith("(c)"):
+        ax.set_ylim(0, 1.0)
+        ax.set_yticks([
+            0.0, 0.2, 0.4, 0.6, 0.8, 1.0
+        ])
+    else:
+        ax.set_ylim(0, 0.65)
+        ax.set_yticks([
+            0.0, 0.1, 0.2, 0.3,
+            0.4, 0.5, 0.6
+        ])
 
     ax.tick_params(labelleft=True)
 
