@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent
 
-INPUT_FILE = ROOT / "data" / "grid_summary(2).csv"
+INPUT_FILE = ROOT / "data" / "grid_summary.csv"
 
 OUTPUT_DIR = ROOT / "results" / "thesis_figures"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
