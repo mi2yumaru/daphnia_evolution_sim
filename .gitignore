@@ -40,3 +40,6 @@ results/thesis_analysis/.*/
 
 # VSCodeの個人設定
 .vscode/
+
+# 修士論文の分析用抽出データ
+/section6_1_daily_by_seed.csv.gz
