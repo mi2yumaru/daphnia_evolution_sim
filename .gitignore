@@ -14,34 +14,6 @@ step*_backup/
 results/*
 !results/.gitkeep
 
-# 本実験ディレクトリのみ許可
-!results/experiments/
-results/experiments/*
-!results/experiments/本実験/
-
-# 本実験内のファイルを原則除外
-results/experiments/本実験/**
-!results/experiments/本実験/**/
-
-# 実験設定・基本集計
-!results/experiments/本実験/**/config_used.yaml
-!results/experiments/本実験/**/summary.csv
-
-# 生存・繁殖成績
-!results/experiments/本実験/**/offspring_outcomes_by_seed.csv
-
-# 系譜構造・行動戦略
-!results/experiments/本実験/**/lineage_strategy_all_seeds.csv
-
-# 遺伝子提供・系譜間交換
-!results/experiments/本実験/**/gene_flow_metrics_by_seed.csv
-!results/experiments/本実験/**/gene_flow_by_window.csv
-!results/experiments/本実験/**/gene_flow_founder_edges.csv
-!results/experiments/本実験/**/gene_flow_founders.csv
-
-#最終年比較
-!results/experiments/本実験/**/summary_last_year_across_seeds.csv
-
 #============================================================
 # 修士論文の分析用データ
 #============================================================
