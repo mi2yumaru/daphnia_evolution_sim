@@ -1,26 +1,48 @@
+
 from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
 
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 
 
 # ============================================================
 # settings
 # ============================================================
-INPUT_CSV = Path("section6_2_daily_by_seed.csv.gz")
-OUTPUT_DIR = Path("results/thesis_figures")
+ROOT = Path(__file__).resolve().parent
+
+INPUT_CSV = ROOT / "section6_2_daily_by_seed.csv.gz"
+OUTPUT_DIR = ROOT / "results" / "thesis_figures"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-plt.rcParams["font.family"] = "serif"
-plt.rcParams["font.size"] = 11
+DAYS_PER_YEAR = 365
+YEARS = 5
+EXPECTED_TRIALS = 200
+EXPECTED_TRIALS_PER_ENV = 50
+
+# 6.1と色を統一
+COLOR_RANDOM = "#397DB8"
+COLOR_PATCH = "#40834E"
+
+plt.rcParams.update({
+    "font.family": "serif",
+    "font.size": 12,
+    "axes.labelsize": 13,
+    "axes.titlesize": 13,
+    "xtick.labelsize": 11,
+    "ytick.labelsize": 11,
+    "legend.fontsize": 11,
+    "axes.linewidth": 0.8,
+})
 
 
 # ============================================================
 # load data
 # ============================================================
-df = pd.read_csv(INPUT_CSV)
-
 required_columns = [
     "seed",
     "period",
@@ -32,202 +54,478 @@ required_columns = [
     "season",
     "exchange",
 ]
-missing = [c for c in required_columns if c not in df.columns]
-if missing:
-    raise ValueError(f"Missing columns: {missing}")
 
-# 1 year = 365 days
-df["year"] = ((df["period"] - 1) // 365) + 1
-df["day_of_year"] = ((df["period"] - 1) % 365) + 1
+df = pd.read_csv(INPUT_CSV, usecols=required_columns)
 
-# trial id
-df["trial_id"] = (
-    df["spatial"].astype(str) + "_"
-    + df["season"].astype(str) + "_"
-    + df["exchange"].astype(str) + "_"
-    + df["seed"].astype(str)
-)
+# periodは0から始まる
+df["year"] = (df["period"] // DAYS_PER_YEAR) + 1
+df["day_of_year"] = (df["period"] % DAYS_PER_YEAR) + 1
+
+trial_keys = ["spatial", "season", "exchange", "seed"]
+
+
+# ============================================================
+# validation
+# ============================================================
+expected_rows = EXPECTED_TRIALS * YEARS * DAYS_PER_YEAR
+
+if len(df) != expected_rows:
+    raise ValueError(
+        f"Expected {expected_rows:,} rows, found {len(df):,}"
+    )
+
+if df.duplicated(trial_keys + ["period"]).any():
+    raise ValueError("Duplicate trial-period rows detected.")
+
+if set(df["period"]) != set(range(YEARS * DAYS_PER_YEAR)):
+    raise ValueError("Unexpected period values.")
+
+if df[trial_keys].drop_duplicates().shape[0] != EXPECTED_TRIALS:
+    raise ValueError("Unexpected number of trials.")
+
+if not df.groupby(trial_keys).size().eq(
+    YEARS * DAYS_PER_YEAR
+).all():
+    raise ValueError("Incomplete trial data.")
+
+if set(df["year"]) != set(range(1, YEARS + 1)):
+    raise ValueError("Unexpected year values.")
+
+if df["gene_exchange_eligible_per_birth"].isna().any():
+    raise ValueError("Missing eligible birth ratios.")
+
+if not df["gene_exchange_eligible_per_birth"].between(0, 1).all():
+    raise ValueError("Eligible birth ratios must be between 0 and 1.")
+
+if not df["gene_exchange_eligible_count"].between(
+    0, df["birth_count"]
+).all():
+    raise ValueError("Invalid eligible birth counts.")
 
 print(f"Loaded: {INPUT_CSV.resolve()}")
 print(f"Rows: {len(df):,}")
-print(f"Trials: {df['trial_id'].nunique()}")
+print(f"Trials: {df[trial_keys].drop_duplicates().shape[0]}")
+print("Validation passed.")
 
 
 # ============================================================
 # helper
 # ============================================================
-def season_label(season_value: str) -> str:
-    return "Constant" if season_value == "constant" else "Seasonal"
+def season_label(season):
+    return {
+        "constant": "Constant supply",
+        "seasonal": "Seasonal supply",
+    }[season]
 
 
-def spatial_label(spatial_value: str) -> str:
-    return "Random" if spatial_value == "random" else "4-patch"
+def spatial_label(spatial):
+    return {
+        "random": "Random",
+        "patch4": "4-patch",
+    }[spatial]
 
 
-def condition_style(season_value: str):
-    if season_value == "constant":
-        return {"linestyle": "--"}
-    return {"linestyle": "-"}
+def spatial_color(spatial):
+    return {
+        "random": COLOR_RANDOM,
+        "patch4": COLOR_PATCH,
+    }[spatial]
 
 
-# colors (6.1と揃える)
-COLOR_RANDOM = "#1f77b4"
-COLOR_PATCH = "#2ca02c"
+def season_linestyle(season):
+    return {
+        "constant": "--",
+        "seasonal": "-",
+    }[season]
+
+
+def season_marker(season):
+    return {
+        "constant": "o",
+        "seasonal": "s",
+    }[season]
+
+
+def style_axis(ax):
+    """6.1の図と共通するグラフの書式。"""
+    ax.grid(
+        axis="y",
+        linestyle="--",
+        alpha=0.3,
+    )
+    ax.set_axisbelow(True)
+
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+
+def save_figure(fig, filename):
+    path = OUTPUT_DIR / filename
+
+    fig.savefig(
+        path,
+        dpi=300,
+        bbox_inches="tight",
+        facecolor="white",
+    )
+
+    plt.close(fig)
+    print(f"Saved: {path.resolve()}")
 
 
 # ============================================================
 # Figure 1:
-# yearly trajectory of eligible-per-birth ratio
+# Yearly trajectory of eligible births ratio
 # ============================================================
-# 年ごとの提供候補存在割合は、
-# 各試行・各年について
-#   eligible_count の合計 / birth_count の合計
-# で計算する
+# 各試行・各年における提供候補存在割合は、
+# 年間の提供候補が存在した出生数 / 年間出生数
+# として算出する。
+# 日別割合の単純平均は使用しない。
+
 yearly_trial = (
-    df.groupby(["spatial", "season", "exchange", "seed", "year"], as_index=False)
-      .agg(
-          birth_count_sum=("birth_count", "sum"),
-          eligible_count_sum=("gene_exchange_eligible_count", "sum"),
-      )
-)
-
-yearly_trial["eligible_ratio"] = (
-    yearly_trial["eligible_count_sum"] / yearly_trial["birth_count_sum"] * 100.0
-)
-
-yearly_summary = (
-    yearly_trial.groupby(["spatial", "season", "year"], as_index=False)
+    df.groupby(
+        trial_keys + ["year"],
+        as_index=False,
+    )
     .agg(
-        mean_ratio=("eligible_ratio", "mean"),
-        std_ratio=("eligible_ratio", "std"),
+        birth_count_sum=("birth_count", "sum"),
+        eligible_count_sum=(
+            "gene_exchange_eligible_count", "sum"
+        ),
+        days=("period", "size"),
     )
 )
 
-fig, axes = plt.subplots(
-    2, 1, figsize=(8.0, 8.0), sharex=True, constrained_layout=True
+if not yearly_trial["days"].eq(DAYS_PER_YEAR).all():
+    raise ValueError("Incomplete yearly data.")
+
+if not yearly_trial["birth_count_sum"].gt(0).all():
+    raise ValueError("Zero annual birth count detected.")
+
+yearly_trial["eligible_ratio"] = (
+    yearly_trial["eligible_count_sum"]
+    / yearly_trial["birth_count_sum"]
+    * 100.0
 )
 
-for ax, spatial in zip(axes, ["random", "patch4"]):
-    sub = yearly_summary[yearly_summary["spatial"] == spatial].copy()
-    color = COLOR_RANDOM if spatial == "random" else COLOR_PATCH
+# 各環境・各年について50試行を集計
+yearly_summary = (
+    yearly_trial.groupby(
+        ["spatial", "season", "year"],
+        as_index=False,
+    )
+    .agg(
+        mean_ratio=("eligible_ratio", "mean"),
+        std_ratio=("eligible_ratio", "std"),
+        n=("eligible_ratio", "count"),
+    )
+)
+
+if not yearly_summary["n"].eq(
+    EXPECTED_TRIALS_PER_ENV
+).all():
+    raise ValueError("Unexpected yearly sample size.")
+
+print("\nYearly eligible births ratio (%):")
+print(yearly_summary.round(4).to_string(index=False))
+
+
+# ============================================================
+# Figure 1: plotting
+# ============================================================
+fig, axes = plt.subplots(
+    2,
+    1,
+    figsize=(8.0, 6.0),
+    sharex=True,
+    sharey=True,
+)
+
+for ax, spatial, panel in zip(
+    axes,
+    ["random", "patch4"],
+    ["a", "b"],
+):
+    color = spatial_color(spatial)
 
     for season in ["constant", "seasonal"]:
-        tmp = sub[sub["season"] == season].sort_values("year")
-        ax.plot(
-            tmp["year"],
-            tmp["mean_ratio"],
+        tmp = yearly_summary[
+            (yearly_summary["spatial"] == spatial)
+            & (yearly_summary["season"] == season)
+        ].sort_values("year")
+
+        # 年間集計値は5点なので、
+        # マーカーとエラーバーで表示する
+        ax.errorbar(
+            tmp["year"].to_numpy(),
+            tmp["mean_ratio"].to_numpy(),
+            yerr=tmp["std_ratio"].to_numpy(),
             color=color,
-            linewidth=2.0,
-            label=season_label(season),
-            **condition_style(season),
-        )
-        ax.fill_between(
-            tmp["year"],
-            tmp["mean_ratio"] - tmp["std_ratio"],
-            tmp["mean_ratio"] + tmp["std_ratio"],
-            color=color,
-            alpha=0.18,
+            linestyle=season_linestyle(season),
+            marker=season_marker(season),
+            linewidth=1.8,
+            markersize=5,
+            capsize=4,
+            elinewidth=1.2,
+            capthick=1.2,
         )
 
+    ax.set_title(
+        f"({panel}) {spatial_label(spatial)} environment",
+        loc="left",
+        pad=8,
+    )
+
     ax.set_ylabel("Eligible births (%)")
-    ax.set_title(f"({ 'a' if spatial == 'random' else 'b' }) {spatial_label(spatial)}")
-    ax.set_xticks([1, 2, 3, 4, 5])
+    ax.set_xlim(0.8, 5.2)
     ax.set_ylim(70, 90)
-    ax.grid(True, alpha=0.3)
-    ax.legend(frameon=False, loc="best")
+
+    ax.set_xticks(np.arange(1, 6))
+    ax.set_yticks(np.arange(70, 91, 5))
+
+    style_axis(ax)
 
 axes[-1].set_xlabel("Year")
 
-fig1_path = OUTPUT_DIR / "encounter_opportunity_5years.png"
-fig.savefig(fig1_path, dpi=300, bbox_inches="tight")
-plt.close(fig)
+# 上下のグラフで共通の凡例
+season_handles = [
+    Line2D(
+        [0], [0],
+        color="#333333",
+        linestyle="--",
+        marker="o",
+        linewidth=1.8,
+        markersize=5,
+        label="Constant supply",
+    ),
+    Line2D(
+        [0], [0],
+        color="#333333",
+        linestyle="-",
+        marker="s",
+        linewidth=1.8,
+        markersize=5,
+        label="Seasonal supply",
+    ),
+]
 
-print(f"Saved: {fig1_path.resolve()}")
+fig.legend(
+    handles=season_handles,
+    loc="lower center",
+    ncol=2,
+    frameon=False,
+    bbox_to_anchor=(0.5, 0.01),
+)
+
+fig.tight_layout(rect=(0, 0.08, 1, 1))
+
+save_figure(
+    fig,
+    "encounter_opportunity_5years.png",
+)
 
 
 # ============================================================
 # Figure 2:
-# seasonal condition, final year:
-# population size and eligible-per-birth ratio
+# Seasonal condition, final year
 # ============================================================
-seasonal_final = df[(df["season"] == "seasonal") & (df["year"] == 5)].copy()
+# 季節変動条件の最終年のみを抽出する。
+# period = 1460 ... 1824
 
+seasonal_final = df[
+    (df["season"] == "seasonal")
+    & (df["year"] == YEARS)
+].copy()
+
+expected_final_rows = (
+    2 * EXPECTED_TRIALS_PER_ENV * DAYS_PER_YEAR
+)
+
+if len(seasonal_final) != expected_final_rows:
+    raise ValueError("Unexpected final-year row count.")
+
+# 提供候補存在割合を0〜1から0〜100へ変換
+seasonal_final["eligible_percent"] = (
+    seasonal_final["gene_exchange_eligible_per_birth"]
+    * 100.0
+)
+
+# 各日・各環境について50試行の平均と標準偏差
 daily_summary = (
-    seasonal_final.groupby(["spatial", "day_of_year"], as_index=False)
+    seasonal_final.groupby(
+        ["spatial", "day_of_year"],
+        as_index=False,
+    )
     .agg(
         population_mean=("population_size", "mean"),
         population_std=("population_size", "std"),
-        eligible_mean=("gene_exchange_eligible_per_birth", "mean"),
-        eligible_std=("gene_exchange_eligible_per_birth", "std"),
+        eligible_mean=("eligible_percent", "mean"),
+        eligible_std=("eligible_percent", "std"),
+        n=("eligible_percent", "count"),
     )
 )
 
+if not daily_summary["n"].eq(
+    EXPECTED_TRIALS_PER_ENV
+).all():
+    raise ValueError("Unexpected daily sample size.")
+
+
+# ============================================================
+# Figure 2: plotting
+# ============================================================
 fig, axes = plt.subplots(
-    2, 1, figsize=(8.0, 8.0), sharex=True, constrained_layout=True
+    2,
+    1,
+    figsize=(8.0, 6.0),
+    sharex=True,
 )
 
-# (a) population size
+# ============================================================
+# (a) Population size
+# ============================================================
 ax = axes[0]
-for spatial, color, label in [
-    ("random", COLOR_RANDOM, "Random"),
-    ("patch4", COLOR_PATCH, "4-patch"),
-]:
-    tmp = daily_summary[daily_summary["spatial"] == spatial].sort_values("day_of_year")
+
+for spatial in ["random", "patch4"]:
+    tmp = daily_summary[
+        daily_summary["spatial"] == spatial
+    ].sort_values("day_of_year")
+
+    color = spatial_color(spatial)
+
+    x = tmp["day_of_year"].to_numpy()
+    mean = tmp["population_mean"].to_numpy()
+    std = tmp["population_std"].to_numpy()
+
     ax.plot(
-        tmp["day_of_year"],
-        tmp["population_mean"],
+        x,
+        mean,
         color=color,
-        linewidth=2.0,
-        label=label,
+        linewidth=1.8,
+        label=spatial_label(spatial),
     )
+
     ax.fill_between(
-        tmp["day_of_year"],
-        tmp["population_mean"] - tmp["population_std"],
-        tmp["population_mean"] + tmp["population_std"],
+        x,
+        mean - std,
+        mean + std,
         color=color,
         alpha=0.18,
+        linewidth=0,
     )
+
+ax.set_title(
+    "(a) Population size",
+    loc="left",
+    pad=8,
+)
 
 ax.set_ylabel("Population size")
-ax.set_title("(a) Population size")
-ax.grid(True, alpha=0.3)
-ax.legend(frameon=False, loc="best")
+ax.set_ylim(0, 8000)
+ax.set_yticks(np.arange(0, 8001, 2000))
 
-# (b) eligible births ratio
+style_axis(ax)
+
+
+# ============================================================
+# (b) Eligible births ratio
+# ============================================================
 ax = axes[1]
-for spatial, color, label in [
-    ("random", COLOR_RANDOM, "Random"),
-    ("patch4", COLOR_PATCH, "4-patch"),
-]:
-    tmp = daily_summary[daily_summary["spatial"] == spatial].sort_values("day_of_year")
+
+for spatial in ["random", "patch4"]:
+    tmp = daily_summary[
+        daily_summary["spatial"] == spatial
+    ].sort_values("day_of_year")
+
+    color = spatial_color(spatial)
+
+    x = tmp["day_of_year"].to_numpy()
+    mean = tmp["eligible_mean"].to_numpy()
+    std = tmp["eligible_std"].to_numpy()
+
     ax.plot(
-        tmp["day_of_year"],
-        tmp["eligible_mean"],
+        x,
+        mean,
         color=color,
-        linewidth=2.0,
-        label=label,
+        linewidth=1.8,
+        label=spatial_label(spatial),
     )
+
     ax.fill_between(
-        tmp["day_of_year"],
-        tmp["eligible_mean"] - tmp["eligible_std"],
-        tmp["eligible_mean"] + tmp["eligible_std"],
+        x,
+        mean - std,
+        mean + std,
         color=color,
         alpha=0.18,
+        linewidth=0,
     )
 
-ax.set_xlabel("Day of final year")
+ax.set_title(
+    "(b) Eligible births ratio",
+    loc="left",
+    pad=8,
+)
+
+ax.set_xlabel("Day of the final year")
 ax.set_ylabel("Eligible births (%)")
-ax.set_title("(b) Eligible births ratio")
+
 ax.set_xlim(1, 365)
 ax.set_ylim(0, 100)
-ax.set_xticks([1, 60, 120, 180, 240, 300, 365])
-ax.grid(True, alpha=0.3)
-ax.legend(frameon=False, loc="best")
 
-fig2_path = OUTPUT_DIR / "encounter_opportunity_seasonal_final_year.png"
-fig.savefig(fig2_path, dpi=300, bbox_inches="tight")
-plt.close(fig)
+ax.set_xticks([1, 90, 180, 270, 365])
+ax.set_yticks(np.arange(0, 101, 20))
 
-print(f"Saved: {fig2_path.resolve()}")
+style_axis(ax)
+
+
+# ============================================================
+# Figure 2: common legend
+# ============================================================
+spatial_handles = [
+    Line2D(
+        [0], [0],
+        color=COLOR_RANDOM,
+        linewidth=1.8,
+        label="Random",
+    ),
+    Line2D(
+        [0], [0],
+        color=COLOR_PATCH,
+        linewidth=1.8,
+        label="4-patch",
+    ),
+]
+
+fig.legend(
+    handles=spatial_handles,
+    loc="lower center",
+    ncol=2,
+    frameon=False,
+    bbox_to_anchor=(0.5, 0.01),
+)
+
+fig.tight_layout(rect=(0, 0.08, 1, 1))
+
+save_figure(
+    fig,
+    "encounter_opportunity_seasonal_final_year.png",
+)
+
+
+# ============================================================
+# verification
+# ============================================================
+print("\nFinal-year daily eligible births ratio (%):")
+
+for spatial in ["random", "patch4"]:
+    tmp = daily_summary[
+        daily_summary["spatial"] == spatial
+    ]
+
+    print(
+        f"{spatial_label(spatial)}: "
+        f"min={tmp['eligible_mean'].min():.2f}, "
+        f"max={tmp['eligible_mean'].max():.2f}"
+    )
 
 print("\nDone.")
