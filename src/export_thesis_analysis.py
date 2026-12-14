@@ -284,12 +284,20 @@ def read_run(folder, c, seed):
             np.array_equal(windows.window_end.to_numpy(),
                            np.minimum(windows.window_start.to_numpy()+99, STEPS-1)),
             "invalid gene flow windows")
-    require(int(aux["gene_flow"].total_births.iloc[0]) == int(d.birth_count.sum()),
-            "gene flow birth total mismatch")
+    for aux_col, window_col, raw_col in (
+        ("total_births", "births", "birth_count"),
+        ("exchange_events", "exchange_events", "gene_exchange_event_count"),
+        ("effective_exchanges", "effective_exchanges", "gene_exchange_effective_count"),
+        ("selected_loci_total", "selected_loci_total", "gene_exchange_selected_loci_count"),
+        ("changed_bits_total", "changed_bits_total", "gene_exchange_changed_bit_count"),
+    ):
+        total = int(d[raw_col].sum())
+        require(int(aux["gene_flow"][aux_col].iloc[0]) == total and
+                int(windows[window_col].sum()) == total, f"gene flow total mismatch: {aux_col}")
     for col in ("survival_rate", "reproduction_rate", "mean_offspring"):
         aux["offspring"].loc[aux["offspring"].n_observed.eq(0), col] = np.nan
     validation = {**c.metadata(), "seed": seed, "status": "ok", "steps": len(d),
-                  "source_folder": str(folder), "log_bytes": before.st_size,
+                  "source_folder": c.id + f"/seed_{seed}", "log_bytes": before.st_size,
                   "extinct": bool(d.population_size.iloc[-1] == 0),
                   "first_extinct_step": int(d.loc[d.population_size.eq(0), "step"].min())
                       if d.population_size.eq(0).any() else np.nan}
@@ -352,6 +360,11 @@ def export_group(source, dest, group):
                 write_csv(across(table, (*META, *extra), metrics),
                           stage / "auxiliary" / f"{key}_by_condition.csv")
         write_csv(pd.DataFrame(validation), stage / "validation.csv")
+        metric_index = [{"metric": m, "daily_file": f"metrics_{i//8+1:02d}.csv",
+                         "within_seed_aggregation": "sum" if m in COUNTS else
+                         "ratio_of_sums" if m in RATIOS else "mean_or_state"}
+                        for i, m in enumerate(METRICS)]
+        write_csv(pd.DataFrame(metric_index), stage / "metric_index.csv")
         require(not dest.exists(), f"output already exists: {dest}")
         stage.rename(dest)
     finally:
@@ -446,6 +459,8 @@ def main():
             continue
         source = group_source(args.input_root, args.fallback_root, group)
         print(f"{group}: {len(conditions(group))*len(SEEDS)} runs from {source}", flush=True)
+        require(out != source and source not in out.parents and out not in source.parents,
+                "output overlaps actual source directory")
         if not args.list:
             export_group(source, dest, group)
     if not args.list:
