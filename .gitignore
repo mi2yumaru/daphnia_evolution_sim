@@ -42,5 +42,29 @@ results/experiments/本実験/**
 #最終年比較
 !results/experiments/本実験/**/summary_last_year_across_seeds.csv
 
+#============================================================
+# 修士論文の分析用データ
+#============================================================
+
+# 分析用フォルダを許可
+!results/thesis_analysis/
+
+# 原則としてファイルを除外
+results/thesis_analysis/**
+
+# サブディレクトリを許可
+!results/thesis_analysis/**/
+
+# 分析用CSV・設定ファイルを追跡
+!results/thesis_analysis/**/*.csv
+!results/thesis_analysis/**/*.yaml
+
+# 大容量の時系列データはローカルのみ
+results/thesis_analysis/**/step/
+results/thesis_analysis/**/daily_by_seed/
+
+# 集計中の一時フォルダは除外
+results/thesis_analysis/.*/
+
 # VSCodeの個人設定
 .vscode/
