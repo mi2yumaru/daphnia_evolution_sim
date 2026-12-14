@@ -483,12 +483,21 @@ def main():
             export_group(source, dest, group)
     if not (args.list or args.check_first):
         refresh_combined(out)
-        sizes = []
+        sizes, detail = [], []
         for g in (*GROUPS, "combined"):
             files = [f for f in (out / g).rglob("*") if f.is_file()]
             if files:
                 sizes.append({"group": g, "files": len(files), "bytes": sum(f.stat().st_size for f in files)})
+                categories = {}
+                for f in files:
+                    parts = f.relative_to(out / g).parts
+                    category = "/".join(parts[:2]) if parts[0] == "auxiliary" else parts[0]
+                    row = categories.setdefault(category, {"group": g, "category": category, "files": 0, "bytes": 0})
+                    row["files"] += 1
+                    row["bytes"] += f.stat().st_size
+                detail.extend(categories.values())
         write_csv(pd.DataFrame(sizes), out / "output_sizes.csv")
+        write_csv(pd.DataFrame(detail), out / "output_sizes_by_type.csv")
         print(f"Export completed: {out}", flush=True)
 
 
