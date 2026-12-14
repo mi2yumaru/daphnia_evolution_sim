@@ -14,5 +14,8 @@ step*_backup/
 results/*
 !results/.gitkeep
 
+# 修士論文の分析用データのみ追跡する
+!results/experiments/本実験
+
 # VSCodeの個人設定
 .vscode/
