@@ -137,6 +137,10 @@ def check_config(cfg, c, seed):
         require(env["patch_count"] == int(c.spatial[5:]), "patch count mismatch")
         require(np.isclose(env["patch_radius"], 3.2 if c.spatial == "patch16" else 7.0),
                 "patch radius mismatch")
+        positions = (12, 37, 62, 87) if c.spatial == "patch16" else (25, 75)
+        require(sorted(map(tuple, env["patch_centers"])) == sorted(product(positions, repeat=2))
+                and env["patch_radius_mode"] == "exact" and env["patch_density"] == .8
+                and env["outside_respawn_fraction"] == .05, "patch geometry mismatch")
     require(np.isclose(env["food_respawn_rate"], c.resource_rate), "resource rate mismatch")
     require(cfg["seasonal_food"]["enabled"] == (c.season == "seasonal"), "season mismatch")
     if c.season == "seasonal":
@@ -259,6 +263,13 @@ def read_run(folder, c, seed):
     before = log.stat()
     d = prepare_log(pd.read_csv(log, usecols=lambda key: key in RAW))
     after = log.stat()
+    rates = d.food_respawn_rate.to_numpy().reshape(5, 365, 10)
+    require(np.isfinite(rates).all() and np.allclose(rates, rates[:, :, :1], rtol=0, atol=1e-12)
+            and np.allclose(rates, rates[:1], rtol=0, atol=1e-12)
+            and np.allclose(rates.mean(axis=(1, 2)), c.resource_rate, rtol=0, atol=1e-9),
+            "daily/annual resource rate mismatch")
+    if c.season == "constant":
+        require(np.allclose(rates, c.resource_rate, rtol=0, atol=1e-12), "constant resource rate changed")
     require((before.st_size, before.st_mtime_ns) == (after.st_size, after.st_mtime_ns),
             "log changed while being read")
     require(int(row.final_population) == int(d.population_size.iloc[-1]), "final population mismatch")
@@ -445,7 +456,10 @@ def main():
     p.add_argument("--fallback-root", type=Path, default=FALLBACK)
     p.add_argument("--output-root", type=Path, default=OUTPUT)
     p.add_argument("--groups", nargs="+", choices=GROUPS, default=list(DEFAULT_GROUPS))
-    p.add_argument("--list", action="store_true", help="show planned groups without reading logs")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="show planned groups without reading logs")
+    mode.add_argument("--check-first", action="store_true",
+                      help="check the first run of each group; write nothing")
     args = p.parse_args()
     require(len(set(args.groups)) == len(args.groups), "duplicate groups")
     out = args.output_root.resolve()
@@ -454,16 +468,20 @@ def main():
                 "output must be separate from experiment roots")
     for group in args.groups:
         dest = out / group
-        if dest.exists():
+        if dest.exists() and not (args.list or args.check_first):
             print(f"Skip existing export: {dest} (use a new output root to rebuild)", flush=True)
             continue
         source = group_source(args.input_root, args.fallback_root, group)
         print(f"{group}: {len(conditions(group))*len(SEEDS)} runs from {source}", flush=True)
         require(out != source and source not in out.parents and out not in source.parents,
                 "output overlaps actual source directory")
-        if not args.list:
+        if args.check_first:
+            c = conditions(group)[0]
+            _, _, _, info = read_run(source / c.path / "seed_0", c, 0)
+            print(f"CHECK OK: {info}", flush=True)
+        elif not args.list:
             export_group(source, dest, group)
-    if not args.list:
+    if not (args.list or args.check_first):
         refresh_combined(out)
         sizes = []
         for g in (*GROUPS, "combined"):
