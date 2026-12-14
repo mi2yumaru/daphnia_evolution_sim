@@ -1,0 +1,4 @@
+seed,birth_exchange_group,horizon_steps,n_observed,survival_rate,reproduction_rate,mean_offspring
+8,no_exchange,200,152341,0.5494712519938821,0.4059576870310684,0.6785435306319375
+8,exchange_no_change,200,0,,,
+8,effective_exchange,200,0,,,

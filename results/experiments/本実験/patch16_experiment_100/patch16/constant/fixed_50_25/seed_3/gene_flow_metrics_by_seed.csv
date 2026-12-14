@@ -1,0 +1,2 @@
+seed,total_births,exchange_events,effective_exchanges,cross_founder_events,cross_founder_effective_exchanges,selected_loci_total,changed_bits_total,distinct_donors,donor_founder_edges,exchange_per_birth,effective_per_birth,cross_founder_effective_per_birth,cross_founder_share_of_effective
+3,167988,73537,66107,5141,5113,2206110,242814,51561,222,0.4377515060599566,0.3935221563445008,0.0304366978593709,0.077344305444204

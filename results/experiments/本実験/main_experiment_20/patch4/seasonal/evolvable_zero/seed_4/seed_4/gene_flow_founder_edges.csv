@@ -1,0 +1,17 @@
+donor_founder_id,recipient_founder_id,cross_founder,exchange_events,effective_exchanges,selected_loci_total,changed_bits_total,distinct_donor_individuals,distinct_direct_parents
+0,0,False,7380,3474,49545,6479,6694,6560
+0,20,True,6,4,54,14,6,6
+0,32,True,2,2,15,5,2,2
+4,0,True,1,0,0,0,1,1
+4,4,False,4,0,0,0,4,3
+4,25,True,2,1,6,1,2,2
+20,0,True,9,8,81,24,9,9
+20,20,False,5360,2935,38100,5749,4697,4642
+20,32,True,1,0,6,0,1,1
+25,4,True,2,0,3,0,2,2
+32,0,True,10,6,33,11,10,10
+32,20,True,8,7,45,17,8,8
+32,32,False,2973,1254,16782,1818,2751,2649
+48,20,True,2,0,0,0,2,2
+67,67,False,1,0,0,0,1,1
+89,67,True,1,0,0,0,1,1
