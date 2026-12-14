@@ -1003,3 +1003,63 @@ daphnia_evolution_sim/
 - 完全な有性生殖や二倍体遺伝を再現するものではありません。
 - ライブ可視化は、必要に応じてGIFまたはMP4として保存できます。
 - ライブ可視化の保存先は、`configs/default.yaml` の `visualization.animation_path` および `visualization.video_path` から変更できます。
+
+## 修士論文用の分析データ出力
+
+`src/export_thesis_analysis.py` は保存済みの本実験ログを読み取る専用スクリプトです。シミュレーションの再実行、実験結果の移動・削除・上書きは行いません。Python 3.9以上を想定します。
+
+入力は `results/experiments/本実験/<実験群>/<条件>/seed_N/` を優先対象とし、同じ実験群が `results/experiments/<実験群>/` にある場合も検出します。両方に同名の実験群があるときは誤混入を防ぐため停止します。出力先を変える場合は `--output-root`、入力先を変える場合は `--input-root` と `--fallback-root` を指定してください。
+
+### 実行手順（リポジトリ直下、PowerShell）
+
+```powershell
+python -m pytest tests/test_export_thesis_analysis.py -q
+python src/export_thesis_analysis.py --list
+python src/export_thesis_analysis.py --check-first
+python src/export_thesis_analysis.py
+```
+
+既定では基準実験200、初期交換形質0の対照40、16パッチ100、初期配置300の合計640試行を対象にします。資源供給水準400試行は未完了の間は対象外です。`--check-first` は各実験群の先頭条件・seed 0のみを検証する読み取り専用の試行であり、全試行の検証ではありません。最初に基準実験だけ出力したい場合は以下を実行します。
+
+```powershell
+python src/export_thesis_analysis.py --groups main_experiment_20
+```
+
+残りの400試行が終了してから追加する場合：
+
+```powershell
+python src/export_thesis_analysis.py --groups food_richness_400 --check-first
+python src/export_thesis_analysis.py --groups food_richness_400
+```
+
+実験群ごとにすべての条件とseed 0〜9を検証し、一時フォルダで作成後に公開します。欠損・設定不一致・途中ログがある場合はその実験群の出力を確定しません。既に出力済みの群はスキップします。再集計は別の `--output-root` を指定してください。同じ出力先で複数のエクスポートを同時実行しないでください。
+
+### 出力構成
+
+既定の出力先は `results/thesis_analysis/` です。実験群別フォルダ内に次を保存します。
+
+| ファイル・フォルダ | 内容 |
+| --- | --- |
+| validation.csv / configs/ | 実行条件・seed・完了状態・絶滅の確認、設定スナップショット |
+| step/ | 条件ごと、全18,250ステップのmean・sample SD・有効seed数（CSV.gz） |
+| daily_by_seed/ | 条件ごと、1,825日×10seed（CSV.gz） |
+| daily_by_condition/ | 条件ごと、日単位のmean・SD・有効seed数を8指標ずつCSVに分割 |
+| metric_index.csv | 日単位CSVの指標とファイル名の対応 |
+| yearly_by_seed.csv / yearly_by_condition.csv | 5年間の年別集計 |
+| last_year_by_seed.csv / last_year_by_condition.csv | 5年目の比較 |
+| auxiliary/ | 出生区分別成績・遺伝子提供・系譜・系譜間交換の既存集計を統合 |
+| combined/（出力ルート直下） | 完了済み群の最終年統合、対応差分のseed別集計・mean・SD・有効ペア数 |
+| output_sizes.csv / output_sizes_by_type.csv（出力ルート直下） | 容量確認用の一覧（bytes） |
+
+時間の `period` は0始まり。年のperiod=4が5年目です。`start_step` と `end_step` は両端を含み、step=0も最初の処理後の状態です。
+
+### 集計の注意事項
+
+- 反復単位はseedです。各seed内で状態・率を時間平均し、イベント・個体数フローのカウントは期間内の合計として保存します。1stepあたりの平均カウントは合計をperiod_stepsで除して取得できます。
+- 遺伝子交換の各割合は期間内の分子・分母の合計から算出し、分母0は欠損とします。共有餌関連割合はステップごとの割合の時間平均とし、共有餌1個あたりの平均摂食個体数は、従来の0を含む集計と、共有があるステップだけの集計を別々に保存します。
+- 集団内SD（ログのstd_*）とseed間SD（集計ファイルの*_std）は別の指標です。seed間SDは標本標準偏差（ddof=1）、*_nは指標ごとの有効seed数です。
+- 絶滅後の個体依存指標は欠損とし、日単位では生存ステップを集計します。年単位では期間内に絶滅ステップを含むseedの個体依存指標を欠損とします。個体数0・生存系譜数0・フローカウントは実際の値として残し、validation.csvに絶滅情報を記録します。
+- 固定・無効条件もゲノムに記録された交換形質を保持します。実際の交換処理の固定パラメータとは区別して解釈してください。
+- density_in/out等は餌の空間密度であり、個体の空間密度ではありません。異系譜間交換の既存集計は100step窓（最終窓は短い）と全期間の集計であり、窓が年境界をまたぐ場合は正確な年別値を復元できません。
+- 基本集計に信頼区間、統計的仮説検定、多重比較補正は含めません。対応差分は同じseed IDのデータを用います。
+- 生ログのGitHub登録は不要です。追跡対象は実際の出力容量を確認してから決定します。現段階では.gitignoreを変更しません。
