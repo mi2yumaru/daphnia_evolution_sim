@@ -43,3 +43,5 @@ results/thesis_analysis/.*/
 
 # 修士論文の分析用抽出データ
 /section6_1_daily_by_seed.csv.gz
+/section6_2_daily_by_seed.csv.gz
+/section6_3_daily_by_seed.csv.gz
