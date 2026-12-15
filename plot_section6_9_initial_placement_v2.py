@@ -261,6 +261,12 @@ def plots(out,d,a,e,es,surv,zf,flow,times,q,de):
     ax.set_xticks(range(6),[LABEL[p]+'\n'+('C' if t=='constant' else 'S') for p in P[1:] for t in T]);ax.axhline(0,color='black',lw=.8)
     ax.legend(handles=[Patch(color=c,label=l) for c,l in zip(['#555555','#D2A05B','#805D9F'],['Total','Composition','Within-type rate'])],frameon=False,fontsize=8)
     prep(ax,'(f) Gap vs. uniform','Difference (pp)','Initial placement')
+
+    # Unify y-axis limits for cross-lineage comparisons.
+    for ax in (axs[1,0], axs[1,1]):
+        ax.set_ylim(-10,80)
+        ax.set_yticks(range(-10,81,10))
+
     save(fig,out,'initial_placement_exchange_flow.png',point=True)
 
 
