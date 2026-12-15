@@ -46,3 +46,7 @@ results/thesis_analysis/.*/
 /section6_2_daily_by_seed.csv.gz
 /section6_3_daily_by_seed.csv.gz
 /section6_4_daily_by_seed.csv.gz
+/section6_5_daily_by_seed.csv.gz
+/section6_5_offspring_by_seed.csv.gz
+/section6_5_offspring_trait_bins.csv.gz
+/section6_5_supply_days.csv.gz
