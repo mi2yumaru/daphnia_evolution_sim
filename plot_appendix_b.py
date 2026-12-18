@@ -154,6 +154,10 @@ def read_main(input_dir, explicit):
         result = read_csv(path)
     if "season" not in result and "seasonal" in result:
         result = result.rename(columns={"seasonal": "season"})
+
+    if "final_population" not in result and "population_end" in result:
+        result = result.rename(columns={"population_end": "final_population"})
+
     return result
 
 
