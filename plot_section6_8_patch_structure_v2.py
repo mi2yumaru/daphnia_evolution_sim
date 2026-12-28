@@ -100,8 +100,8 @@ def plots(d,a,flow,q,de,diff,out):
     save(fig,out,'patch_structure_exchange_realization.png',points=True)
     fig,axs=plt.subplots(2,2,figsize=(10.8,7.0));
     for i,e in enumerate(EN[2:]):
-        for j,(m,yl) in enumerate([('average_gene_exchange_probability','Exchange probability'),('average_gene_exchange_fraction','Exchange fraction')]):
-            ax=axs[i,j];axprep(ax,f'({chr(97+i*2+j)}) '+('Zero initial' if i==0 else 'Random initial')+' - '+('probability' if j==0 else 'fraction'),yl);timeplot(ax,a[a.exchange==e],m);ax.set_ylim(bottom=0)
+        for j,(m,yl) in enumerate([('average_gene_exchange_probability','Exchange probability (%)'),('average_gene_exchange_fraction','Exchange fraction (%)')]):
+            ax=axs[i,j];axprep(ax,f'({chr(97+i*2+j)}) '+('Zero initial' if i==0 else 'Random initial')+' - '+('probability' if j==0 else 'fraction'),yl);timeplot(ax,a[a.exchange==e],m,scale=100);ax.set_ylim(bottom=0)
     save(fig,out,'patch_structure_exchange_traits.png')
     fig,axs=plt.subplots(2,2,figsize=(10.8,7.0));
     for ax,(m,ttl,yl,sc) in zip(axs.flat,[('genetic_diversity_all','(a) All loci','Genetic diversity',1),('genetic_diversity_behavior','(b) Behavior loci','Genetic diversity',1),('active_lineage_count','(c) Active lineages','Lineages',1),('largest_lineage_share','(d) Largest lineage','Population share (%)',100)]):axprep(ax,ttl,yl);timeplot(ax,a,m,scale=sc)
