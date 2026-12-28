@@ -296,7 +296,8 @@ fig.legend(
 )
 
 fig.tight_layout(
-    rect=(0, 0.09, 1, 1)
+    rect=(0, 0.09, 1, 1),
+    h_pad=2.5
 )
 
 
