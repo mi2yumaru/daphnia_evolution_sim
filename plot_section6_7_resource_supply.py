@@ -343,9 +343,9 @@ def plots(out,pdf,a,last,d,w,phase,st,gen,q,fq,diff,full_diff,phase_diff,c,suppl
     # 4: two evolving initial conditions; separate probability and fraction.
     fig,axs=plt.subplots(2,2,figsize=(10.8,7.3),sharey="col")
     for i,e in enumerate(EX[3:]):
-        for j,(m,yl) in enumerate(zip(TR,["Exchange probability","Exchange fraction"])):
+        for j,(m,yl) in enumerate(zip(TR,["Exchange probability (%)","Exchange fraction (%)"])):
             ax=axs[i,j];prep(ax,f"({chr(97+i*2+j)}) "+("Zero initial" if i==0 else "Random initial")+" - "+("probability" if j==0 else "fraction"),yl)
-            resp(ax,last[last.exchange.eq(e)],m)
+            resp(ax,last[last.exchange.eq(e)],m,scale=100)
     for j in range(2):baseline(axs[0,j])
     save(fig,out,"resource_supply_exchange_traits",pdf,env_handles())
 
