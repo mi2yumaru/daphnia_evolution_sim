@@ -234,7 +234,7 @@ def plots(out,d,a,e,es,surv,zf,flow,times,q,de):
     # Figure 3: exchange traits, annual 10-seed SD.
     fig,axs=plt.subplots(2,2,figsize=(10.8,7.7))
     for ax,(ex,y,t) in zip(axs.flat,[(EN[2],'probability','(a) Zero initial - probability'),(EN[2],'fraction','(b) Zero initial - fraction'),(EN[3],'probability','(c) Random initial - probability'),(EN[3],'fraction','(d) Random initial - fraction')]):
-        line(ax,a[a.exchange.eq(ex)],'year','average_gene_exchange_'+y);prep(ax,t,'Exchange '+y,'Year');ax.set_xticks(range(1,6));ax.set_ylim(bottom=0)
+        line(ax,a[a.exchange.eq(ex)],'year','average_gene_exchange_'+y,scale=100);prep(ax,t,'Exchange '+y+' (%)','Year');ax.set_xticks(range(1,6));ax.set_ylim(bottom=0)
     save(fig,out,'initial_placement_exchange_traits.png')
     # Figure 4: genetic diversity and lineage structure.
     fig,axs=plt.subplots(2,2,figsize=(10.8,7.7))
