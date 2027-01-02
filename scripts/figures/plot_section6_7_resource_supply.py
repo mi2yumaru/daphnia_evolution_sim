@@ -36,6 +36,13 @@ COL = {"random": "#397DB8", "patch4": "#40834E"}
 LAB = {"random": "Random", "patch4": "4P"}
 RC = {0.01: "#397DB8", 0.02: "#666666", 0.03: "#D28B35"}
 PHASE_COL = {"low":"#D6DCE4", "high":"#F3E4C6"}
+# Redundant visual encodings: spatial condition by marker shape, temporal
+# condition by line type and fill; resource rate by line type/marker.
+SP_MARKER = {"random": "o", "patch4": "^"}
+RATE_MARKER = {0.01: "o", 0.02: "s", 0.03: "^"}
+RATE_LINE = {0.01: "-", 0.02: "--", 0.03: "-."}
+PHASE_HATCH = {"low": "//", "high": ""}
+PHASE_EDGE = {"low": "#9ca4ad", "high": "none"}
 B = "birth_count"
 E = "gene_exchange_eligible_count"
 X = "gene_exchange_event_count"
@@ -242,15 +249,20 @@ def prep(ax,title,yl,xl="Annual mean food respawn rate"):
 
 def env_handles():
     return [Line2D([0],[0],color=COL[s],ls="--" if t=="constant" else "-",
-        marker="o" if t=="constant" else "s",markerfacecolor="white" if t=="constant" else COL[s],
+        marker=SP_MARKER[s],markerfacecolor="white" if t=="constant" else COL[s],
         label=f"{LAB[s]}-{'C' if t=='constant' else 'S'}") for s,t in product(SP,SE)]
 
 def rate_handles(phase=False, seasons=False):
-    h=[Line2D([0],[0],color=RC[r],lw=1.7,label=f"{r:.2f}") for r in RATES]
+    h=[Line2D([0],[0],color=RC[r],lw=1.7,
+              ls="None" if seasons else RATE_LINE[r],
+              marker=RATE_MARKER[r],markerfacecolor="white",
+              label=f"{r:.2f}") for r in RATES]
     if seasons:
         h.extend([Line2D([0],[0],color="#555555",ls=ls,label=t) for ls,t in [("--","Constant"),("-","Seasonal")]])
     if phase:
-        h.extend([Patch(facecolor=PHASE_COL[p],edgecolor="none",label=p.capitalize()+" supply") for p in ["low","high"]])
+        h.extend([Patch(facecolor=PHASE_COL[p],edgecolor=PHASE_EDGE[p],
+                        hatch=PHASE_HATCH[p],linewidth=0,alpha=.55,
+                        label=p.capitalize()+" supply") for p in ["low","high"]])
     return h
 
 def save(fig,out,name,pdf,handles=None):
@@ -271,7 +283,7 @@ def resp(ax,d,m,scale=1):
         g=d[(d.spatial==s)&(d.season==t)].groupby("resource_rate")[m].agg(["mean","std"]).reindex(RATES)
         xx=np.arange(3)+(i-1.5)*.065
         ax.errorbar(xx,g["mean"]*scale,yerr=g["std"]*scale,color=COL[s],
-                    ls="--" if t=="constant" else "-",marker="o" if t=="constant" else "s",
+                    ls="--" if t=="constant" else "-",marker=SP_MARKER[s],
                     mfc="white" if t=="constant" else COL[s],ms=4.5,capsize=2.5,lw=1.4)
     ax.set_xticks(range(3),["0.01","0.02","0.03"]);ax.set_xlim(-.28,2.28)
 
@@ -291,7 +303,8 @@ def daily_line(ax,d,s,m,scale=1):
         z=d[(d.spatial==s)&(d.resource_rate==r)&(d.season=="seasonal")]
         g=z.groupby("day_of_year")[m].agg(["mean","std"])
         xx=g.index.to_numpy(); mu=g["mean"].to_numpy()*scale;sd=g["std"].to_numpy()*scale
-        ax.plot(xx,mu,color=RC[r],lw=1.35)
+        ax.plot(xx,mu,color=RC[r],ls=RATE_LINE[r],marker=RATE_MARKER[r],
+                markevery=(RATES.index(r)*10,45),mfc="white",ms=3.5,lw=1.35)
         ax.fill_between(xx,mu-sd,mu+sd,color=RC[r],alpha=.10,lw=0)
     ax.set_xlim(1,365);ax.set_xticks([1,90,180,270,365])
 
@@ -301,7 +314,9 @@ def shade_phase(ax, d):
     for ph in ["low","high"]:
         days=z.loc[z.supply_phase.eq(ph),"day_of_year"].to_numpy()
         for run in np.split(days,np.where(np.diff(days)!=1)[0]+1):
-            if len(run):ax.axvspan(run[0]-.5,run[-1]+.5,color=PHASE_COL[ph],alpha=.55,lw=0,zorder=0)
+            if len(run):ax.axvspan(run[0]-.5,run[-1]+.5,facecolor=PHASE_COL[ph],
+                                  edgecolor=PHASE_EDGE[ph],hatch=PHASE_HATCH[ph],
+                                  alpha=.55,lw=0,zorder=0)
 
 def plots(out,pdf,a,last,d,w,phase,st,gen,q,fq,diff,full_diff,phase_diff,c,supplementary):
     style()
@@ -392,7 +407,7 @@ def plots(out,pdf,a,last,d,w,phase,st,gen,q,fq,diff,full_diff,phase_diff,c,suppl
                         # Mean +/- SD; lines connect annual means, not individual trajectories.
                         ax.errorbar(g.index.to_numpy()+({"constant":-.055,"seasonal":.055}[t]),
                             g["mean"],yerr=g["std"],color=RC[r],ls="--" if t=="constant" else "-",
-                            marker="o" if t=="constant" else "s",ms=3,capsize=2,lw=1.1)
+                            marker=RATE_MARKER[r],mfc="white",ms=3,capsize=2,lw=1.1)
                     ax.set_xticks(range(1,6));ax.set_xlim(.75,5.25)
                 baseline(axs[i,0])
             save(fig,out,f"resource_supply_supplement_annual_traits_{tag}",pdf,rate_handles(seasons=True))
@@ -405,7 +420,7 @@ def plots(out,pdf,a,last,d,w,phase,st,gen,q,fq,diff,full_diff,phase_diff,c,suppl
                     z=phase_diff[(phase_diff.season=="seasonal")&(phase_diff.spatial==s)&(phase_diff.resource_rate==r)]
                     g=z.groupby("supply_phase")[m].agg(["mean","std"]).reindex(["low","middle","high"])
                     x0=np.arange(3)+(RATES.index(r)-1)*.08
-                    ax.errorbar(x0,g["mean"]*scale,yerr=g["std"]*scale,color=RC[r],marker="o",ls="-",ms=4,capsize=2,lw=1.2)
+                    ax.errorbar(x0,g["mean"]*scale,yerr=g["std"]*scale,color=RC[r],marker=RATE_MARKER[r],ls=RATE_LINE[r],mfc="white",ms=4,capsize=2,lw=1.2)
                 ax.set_xticks(range(3),["Low","Middle","High"]);ax.set_xlim(-.25,2.25);ax.axhline(0,color="k",lw=.8)
         save(fig,out,"resource_supply_supplement_birth_phase",pdf,rate_handles())
 

@@ -21,6 +21,8 @@ K=['spatial','season','exchange','seed']; G=K[:3]
 SP=['random','patch4','patch16']; SE=['constant','seasonal']
 EX=['none','fixed_100_50','fixed_50_25','evolvable_zero','evolvable_random']; EN=EX[1:]
 COL=dict(zip(SP,['#397DB8','#40834E','#805D9F'])); LAB=dict(zip(SP,['Random','4P','16P']))
+# Color-independent spatial coding; season is encoded by line and fill.
+SP_MARKER=dict(zip(SP,['o','^','D']))
 XL=['High','Mid','Evol. 0','Evol. R']; COUNTS=['birth_count','death_count','gene_exchange_eligible_count','gene_exchange_event_count','gene_exchange_effective_count','gene_exchange_selected_loci_count','gene_exchange_changed_bit_count']
 STATE=['population_size','food_count','average_gene_exchange_probability','average_gene_exchange_fraction','std_gene_exchange_probability','std_gene_exchange_fraction','genetic_diversity_all','genetic_diversity_behavior','genetic_diversity_exchange','unique_genotype_ratio','genotype_diversity','active_lineage_count','largest_lineage_share','average_generation','std_generation','max_generation']
 BEH=['move_rate','total_eat_rate','average_energy','average_exploration_tendency','average_reproduction_timing','mean_consumers_per_shared_food_when_shared','shared_food_consumer_ratio']
@@ -74,7 +76,7 @@ def load(root):
 def style():
     plt.rcParams.update({'font.family':'serif','font.serif':['Times New Roman','Liberation Serif','DejaVu Serif'],'font.size':11,'axes.titlesize':12,'axes.labelsize':11,'legend.fontsize':10,'axes.spines.top':False,'axes.spines.right':False,'savefig.dpi':300,'axes.grid':True,'grid.linestyle':'--','grid.alpha':.25,'axes.axisbelow':True})
 def axprep(ax,title,ylabel):ax.set_title(title,loc='left',fontweight='normal');ax.set_ylabel(ylabel)
-def handles(points=False):return [Line2D([0],[0],color=COL[s],ls='None' if points else ('--' if t=='constant' else '-'),marker='o' if t=='constant' else 's',markerfacecolor='white' if t=='constant' else COL[s],label=f'{LAB[s]}-{"C" if t=="constant" else "S"}') for s in SP for t in SE]
+def handles(points=False):return [Line2D([0],[0],color=COL[s],ls='None' if points else ('--' if t=='constant' else '-'),marker=SP_MARKER[s],markerfacecolor='white' if t=='constant' else COL[s],label=f'{LAB[s]}-{"C" if t=="constant" else "S"}') for s in SP for t in SE]
 def save(fig,out,name,legend=True,points=False):
     if legend:fig.legend(handles=handles(points),loc='lower center',ncol=6,frameon=False,bbox_to_anchor=(.5,.01));fig.tight_layout(rect=(0,.055,1,1))
     else:fig.tight_layout()
@@ -82,8 +84,8 @@ def save(fig,out,name,legend=True,points=False):
 def timeplot(ax,df,metric,x='year',scale=1,band=False):
     for s in SP:
         for t in SE:
-            g=df[(df.spatial==s)&(df.season==t)].groupby(x)[metric].agg(['mean','std']); xx=g.index.to_numpy(); yy=g['mean'].to_numpy()*scale; sd=g['std'].to_numpy()*scale;ls='--' if t=='constant' else '-';mark='o' if t=='constant' else 's'
-            if band:ax.plot(xx,yy,color=COL[s],ls=ls,lw=1.5);ax.fill_between(xx,yy-sd,yy+sd,color=COL[s],alpha=.09)
+            g=df[(df.spatial==s)&(df.season==t)].groupby(x)[metric].agg(['mean','std']); xx=g.index.to_numpy(); yy=g['mean'].to_numpy()*scale; sd=g['std'].to_numpy()*scale;ls='--' if t=='constant' else '-';mark=SP_MARKER[s]
+            if band:ax.plot(xx,yy,color=COL[s],ls=ls,lw=1.5,marker=mark,mfc='white' if t=='constant' else COL[s],ms=3.5,markevery=(SP.index(s)*2+SE.index(t),max(6,len(xx)//8)));ax.fill_between(xx,yy-sd,yy+sd,color=COL[s],alpha=.09)
             else:ax.errorbar(xx,yy,yerr=sd,color=COL[s],ls=ls,marker=mark,mfc='white' if t=='constant' else COL[s],capsize=2,ms=4,lw=1.3)
     ax.set_xlabel('Elapsed years' if x=='elapsed' else 'Year');
     if x=='year':ax.set_xticks(range(1,6))
@@ -91,7 +93,7 @@ def timeplot(ax,df,metric,x='year',scale=1,band=False):
 def condplot(ax,df,metric,scale=1):
     width=.115;xx=np.arange(4)
     for i,(s,t) in enumerate((s,t) for s in SP for t in SE):
-        g=df[(df.spatial==s)&(df.season==t)].groupby('exchange')[metric].agg(['mean','std']).reindex(EN); ax.errorbar(xx+(i-2.5)*width,g['mean']*scale,yerr=g['std']*scale,fmt='o' if t=='constant' else 's',color=COL[s],mfc='white' if t=='constant' else COL[s],ms=4,capsize=2,lw=1.1)
+        g=df[(df.spatial==s)&(df.season==t)].groupby('exchange')[metric].agg(['mean','std']).reindex(EN); ax.errorbar(xx+(i-2.5)*width,g['mean']*scale,yerr=g['std']*scale,fmt=SP_MARKER[s],color=COL[s],mfc='white' if t=='constant' else COL[s],ms=4,capsize=2,lw=1.1)
     ax.set_xticks(xx,XL);ax.set_xlabel('Gene-exchange condition')
 
 def plots(d,a,flow,q,de,diff,out):
@@ -125,7 +127,7 @@ def plots(d,a,flow,q,de,diff,out):
         for j,m in enumerate(['qs','qc']):ax.bar(i+(j-.5)*.34,g[m].mean()*100,.32,yerr=g[m].std()*100,color=COL[s],edgecolor=COL[s],hatch='///' if j==0 else '',alpha=.65 if j==0 else 1,capsize=2)
     ax.set_xticks(xx,labels);ax.legend(handles=[plt.Rectangle((0,0),1,1,facecolor='white',edgecolor='gray',hatch='///',label='Same'),plt.Rectangle((0,0),1,1,facecolor='gray',label='Cross')],frameon=False,ncol=2,loc='upper left')
     ax=axs[1,1];axprep(ax,'(d) 4P - 16P gap decomposition','Difference (pp)');xx=np.arange(8);g=de.groupby(['exchange','season'])[['gap','comp','rate']].agg(['mean','std']).reindex(pd.MultiIndex.from_product([EN,SE],names=['exchange','season']));
-    for i,(m,c,l) in enumerate([('gap','#626262','Total'),('comp','#D2A05B','Composition'),('rate','#805D9F','Within-type rate')]):ax.bar(xx+(i-1)*.25,g[(m,'mean')]*100,.24,yerr=g[(m,'std')]*100,color=c,capsize=2,label=l)
+    for i,(m,c,l) in enumerate([('gap','#555555','Total'),('comp','#E5C991','Composition'),('rate','#A68CB9','Within-type rate')]):ax.bar(xx+(i-1)*.25,g[(m,'mean')]*100,.24,yerr=g[(m,'std')]*100,color=c,edgecolor='#444444',linewidth=.5,capsize=2,label=l)
     ax.axhline(0,color='k',lw=.7);ax.set_xticks(xx,[f'{l}\n{t[0].upper()}' for l in XL for t in SE],fontsize=9);ax.legend(frameon=False,fontsize=9,ncol=2)
     save(fig,out,'patch_structure_gene_flow_decomposition.png',points=True)
     fig,axs=plt.subplots(2,2,figsize=(10.8,7.3));

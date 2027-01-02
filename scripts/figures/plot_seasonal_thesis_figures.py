@@ -29,7 +29,7 @@ MLABEL = {"none":"Disabled", "fixed_100_50":"Fixed high", "fixed_50_25":"Fixed m
           "evolvable_zero":"Evol. zero", "evolvable_random":"Evol. random"}
 MCOLOR = {"none":"#777777","fixed_100_50":"#377eb1","fixed_50_25":"#8065a5",
           "evolvable_zero":"#397f52","evolvable_random":"#ce8c31"}
-MARKER = {"none":"D","fixed_100_50":"o","fixed_50_25":"s","evolvable_zero":"^","evolvable_random":"D"}
+MARKER = {"none":"X","fixed_100_50":"o","fixed_50_25":"s","evolvable_zero":"^","evolvable_random":"D"}
 CAL = ["Spring","Summer","Autumn","Winter"]
 TRAITS = ["average_exploration_tendency","average_site_fidelity",
           "average_risk_tolerance","average_reproduction_timing"]
@@ -92,9 +92,9 @@ def panel(ax,letter,title):
     ax.set_title(f"({letter}) {title}",loc="left",pad=5)
 
 def daily_axis(ax):
-    ax.axvspan(1,59.5,color="#8d9eb4",alpha=.105,zorder=0)
+    ax.axvspan(1,59.5,facecolor="#8d9eb4",edgecolor="#888888",hatch="//",alpha=.20,linewidth=0,zorder=0)
     ax.axvspan(151.5,243.5,color="#dfba6f",alpha=.15,zorder=0)
-    ax.axvspan(334.5,365,color="#8d9eb4",alpha=.105,zorder=0)
+    ax.axvspan(334.5,365,facecolor="#8d9eb4",edgecolor="#888888",hatch="//",alpha=.20,linewidth=0,zorder=0)
     for b in (59.5,151.5,243.5,334.5): ax.axvline(b,color=".72",lw=.5,zorder=.5)
     ax.set_xlim(1,365)
     ax.set_xticks([1,60,152,244,335],["Jan","Mar","Jun","Sep","Dec"])
@@ -121,7 +121,10 @@ def draw_daily(ax,d,sp,m,shade=True):
         x=q.day_of_year.to_numpy();y=q[m+"_mean"].to_numpy();sd=q[m+"_std"].to_numpy()
         color=SP_COLOR[sp]
         if shade: ax.fill_between(x,y-sd,y+sd,color=color,alpha=.10 if t=="seasonal" else .055,lw=0)
-        ax.plot(x,y,color=color,ls=ls,lw=1.55,alpha=1 if t=="seasonal" else .8)
+        ax.plot(x,y,color=color,ls=ls,lw=1.55,alpha=1 if t=="seasonal" else .8,
+                marker="s" if t=="seasonal" else "o", ms=3.5,
+                mfc=color if t=="seasonal" else "white", mec=color,
+                markevery=(22,45) if t=="seasonal" else (0,45))
     daily_axis(ax)
     ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
 

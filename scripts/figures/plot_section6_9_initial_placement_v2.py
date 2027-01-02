@@ -29,6 +29,9 @@ EX=['none','fixed_100_50','fixed_50_25','evolvable_zero','evolvable_random']
 EN=EX[1:]
 LABEL=dict(zip(P,['Uniform','Inside','Near','Far']))
 COL=dict(zip(P,['#397DB8','#40834E','#D2A05B','#805D9F']))
+# Initial placement by marker; temporal condition by line type and fill.
+PLACE_MARKER=dict(zip(P,['o','^','s','D']))
+DECOMP_COL=['#555555','#E5C991','#A68CB9']
 XL=['High','Mid','Evol. 0','Evol. R']
 ST=['population_size','food_count','active_lineage_count','largest_lineage_share',
     'genetic_diversity_all','genetic_diversity_behavior','genetic_diversity_exchange',
@@ -191,7 +194,7 @@ def load(root):
 def style():
     plt.rcParams.update({'font.family':'serif','font.serif':['Times New Roman','Liberation Serif','DejaVu Serif'],'font.size':11,'axes.titlesize':12,'axes.labelsize':11,'legend.fontsize':10,'axes.spines.top':False,'axes.spines.right':False,'savefig.dpi':300,'axes.grid':True,'grid.linestyle':'--','grid.alpha':.25,'axes.axisbelow':True})
 def handles(points=False):
-    return [Line2D([0],[0],color=COL[p],ls='None' if points else ('--' if t=='constant' else '-'),marker='o' if t=='constant' else 's',markerfacecolor='white' if points and t=='constant' else COL[p],label=LABEL[p]+'-'+('C' if t=='constant' else 'S')) for p in P for t in T]
+    return [Line2D([0],[0],color=COL[p],ls='None' if points else ('--' if t=='constant' else '-'),marker=PLACE_MARKER[p],markerfacecolor='white' if t=='constant' else COL[p],label=LABEL[p]+'-'+('C' if t=='constant' else 'S')) for p in P for t in T]
 def prep(ax,title,ylabel,xlabel):
     ax.set_title(title,loc='left',fontweight='normal');ax.set_ylabel(ylabel);ax.set_xlabel(xlabel)
 def line(ax,d,x,y,scale=1,band=False,markers=True):
@@ -201,18 +204,16 @@ def line(ax,d,x,y,scale=1,band=False,markers=True):
             xx=v.index.to_numpy(float);m=v['mean'].to_numpy()*scale;s=v['std'].to_numpy()*scale
             kw=dict(color=COL[p],ls='--' if t=='constant' else '-',lw=1.5)
             if band:
-                ax.plot(xx,m,**kw);ax.fill_between(xx,m-s,m+s,color=COL[p],alpha=.10,linewidth=0)
-            else: ax.errorbar(xx,m,yerr=s,marker=('o' if t=='constant' else 's') if markers else None,ms=4,capsize=2,**kw)
+                ax.plot(xx,m,marker=PLACE_MARKER[p],mfc='white' if t=='constant' else COL[p],ms=3.5,markevery=(P.index(p)*2+T.index(t),max(9,len(xx)//8)),**kw);ax.fill_between(xx,m-s,m+s,color=COL[p],alpha=.10,linewidth=0)
+            else: ax.errorbar(xx,m,yerr=s,marker=PLACE_MARKER[p] if markers else None,mfc='white' if t=='constant' else COL[p],ms=4,capsize=2,**kw)
 def points(ax,d,y,scale=1):
     for i,p in enumerate(P):
         for j,t in enumerate(T):
             g=d[(d.placement==p)&(d.season==t)].groupby('exchange')[y].agg(['mean','std']).reindex(EN)
-            ax.errorbar(np.arange(4)+(i*2+j-3.5)*.09,g['mean']*scale,yerr=g['std']*scale,fmt='o' if j==0 else 's',ms=4,capsize=2,color=COL[p],mfc='white' if j==0 else COL[p])
+            ax.errorbar(np.arange(4)+(i*2+j-3.5)*.09,g['mean']*scale,yerr=g['std']*scale,fmt=PLACE_MARKER[p],ms=4,capsize=2,color=COL[p],mfc='white' if j==0 else COL[p])
     ax.set_xticks(range(4),XL)
 def save(fig,out,name,legend=True,point=False,band=False):
     hh=handles(point)
-    if band:
-        for h in hh:h.set_marker('None')
     if legend:fig.legend(handles=hh,loc='lower center',ncol=4,frameon=False,bbox_to_anchor=(.5,.01))
     fig.tight_layout(rect=(0,.07 if legend else 0,1,1),h_pad=1.8,w_pad=2)
     fig.savefig(out/name,bbox_inches='tight');plt.close(fig)
@@ -262,11 +263,11 @@ def plots(out,d,a,e,es,surv,zf,flow,times,q,de):
     for i,p in enumerate(P[1:]):
         v=de[de.placement.eq(p)].groupby('season')[['gap','comp','rate']].agg(['mean','std']).reindex(T)
         for j,t in enumerate(T):
-            for k,(c,color) in enumerate(zip(['gap','comp','rate'],['#555555','#D2A05B','#805D9F'])):
+            for k,(c,color) in enumerate(zip(['gap','comp','rate'],DECOMP_COL)):
                 x=i*2+j+(k-1)*.24
-                ax.bar(x,v.loc[t,(c,'mean')]*100,.22,yerr=v.loc[t,(c,'std')]*100,color=color,capsize=2)
+                ax.bar(x,v.loc[t,(c,'mean')]*100,.22,yerr=v.loc[t,(c,'std')]*100,color=color,edgecolor='#444444',linewidth=.5,capsize=2)
     ax.set_xticks(range(6),[LABEL[p]+'\n'+('C' if t=='constant' else 'S') for p in P[1:] for t in T]);ax.axhline(0,color='black',lw=.8)
-    ax.legend(handles=[Patch(color=c,label=l) for c,l in zip(['#555555','#D2A05B','#805D9F'],['Total','Composition','Within-type rate'])],frameon=False,fontsize=8)
+    ax.legend(handles=[Patch(facecolor=c,edgecolor='#444444',linewidth=.5,label=l) for c,l in zip(DECOMP_COL,['Total','Composition','Within-type rate'])],frameon=False,fontsize=8)
     prep(ax,'(f) Gap vs. uniform','Difference (pp)','Initial placement')
 
     # Unify y-axis limits for cross-lineage comparisons.
@@ -351,7 +352,7 @@ def offspring_extension(root, out, tables, annual):
             for t in T:
                 z=od[(od.placement==pl)&(od.season==t)].groupby('horizon_steps')[m].agg(['mean','std']).reindex([100,200,400])
                 ax.errorbar(z.index,z['mean']*scale,yerr=z['std']*scale,color=COL[pl],
-                    ls='--' if t=='constant' else '-',marker='o' if t=='constant' else 's',
+                    ls='--' if t=='constant' else '-',marker=PLACE_MARKER[pl],
                     mfc='white' if t=='constant' else COL[pl],ms=4,capsize=2,lw=1.5)
         ax.axhline(0,color='black',lw=.8);ax.set_xticks([100,200,400])
         prep(ax,title,ylabel,'Observation horizon (steps)')

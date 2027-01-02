@@ -26,8 +26,8 @@ ALL=EX+[ZERO]
 SHORT={'none':'None','fixed_100_50':'Fixed high','fixed_50_25':'Fixed mid','evolvable_zero':'Evol. zero','evolvable_random':'Evol. random',ZERO:'None zero'}
 ENV=list(product(['random','patch4'],['constant','seasonal'])); EL=['R-C','R-S','P-C','P-S']
 K=['spatial','season','exchange','seed']; C=K[:3]; E=K[:2]
-COL={'random':'#397DB8','patch4':'#40834E'}; LS={'constant':'--','seasonal':'-'}; MK={'constant':'o','seasonal':'s'}
-EC=['#397DB8','#397DB8','#40834E','#40834E']; HATCH=['//','','//','']
+COL={'random':'#397DB8','patch4':'#40834E'}; LS={'constant':'--','seasonal':'-'}; MK={'random':'o','patch4':'^'}
+EC=['#397DB8','#397DB8','#B6D4B0','#B6D4B0']; HATCH=['//','','//','']
 DIV=['genetic_diversity_all','genetic_diversity_behavior','genetic_diversity_exchange']; GEN=['genotype_diversity','unique_genotype_ratio']; LIN=['active_lineage_count','largest_lineage_share']; STATES=DIV+GEN+LIN+['population_size','average_generation','max_generation','std_generation']
 FLOW={'births':'birth_count','exchange_events':'gene_exchange_event_count','effective_exchanges':'gene_exchange_effective_count','selected_loci_total':'gene_exchange_selected_loci_count','changed_bits_total':'gene_exchange_changed_bit_count'}
 CROSS=['cross_founder_events','cross_founder_effective_exchanges']; EDGE=list(FLOW)[1:]
@@ -80,8 +80,8 @@ def axstyle(ax,title,ylabel,zero=False):
     if zero: ax.axhline(0,color='#444444',lw=.9)
 
 def env_handles(bars=False):
-    if bars: return [Patch(facecolor=c,edgecolor='#333333' if h else c,hatch=h,label=l) for c,h,l in zip(EC,HATCH,EL)]
-    return [Line2D([0],[0],color=COL[s],ls=LS[t],marker=MK[t],label=l) for (s,t),l in zip(ENV,EL)]
+    if bars: return [Patch(facecolor=c,edgecolor='#333333',hatch=h,label=l) for c,h,l in zip(EC,HATCH,EL)]
+    return [Line2D([0],[0],color=COL[s],ls=LS[t],marker=MK[s],markerfacecolor='white' if t=='constant' else COL[s],ms=4,label=l) for (s,t),l in zip(ENV,EL)]
 
 def save(fig,out,name,handles,ncol=4,bottom=.12,top=.95,hspace=.39,wspace=.35,left=.10,right=.98):
     if handles: fig.legend(handles=handles,loc='lower center',bbox_to_anchor=(.5,.012),ncol=ncol,frameon=False,columnspacing=1.3,handlelength=2.4)
@@ -89,17 +89,18 @@ def save(fig,out,name,handles,ncol=4,bottom=.12,top=.95,hspace=.39,wspace=.35,le
     p=out/name; fig.savefig(p,dpi=300,bbox_inches='tight',pad_inches=.12); plt.close(fig); print('Saved',p)
 
 def lines(ax,frame,x,m,band=False,scale=1):
-    for s,t in ENV:
+    for i,(s,t) in enumerate(ENV):
         g=frame[(frame.spatial==s)&(frame.season==t)].groupby(x)[m].agg(['mean','std']).sort_index(); xx=g.index.to_numpy(dtype=float); yy=g['mean'].to_numpy()*scale; sd=g['std'].to_numpy()*scale
         if band:
-            ax.plot(xx,yy,color=COL[s],ls=LS[t],lw=1.4); ax.fill_between(xx,yy-sd,yy+sd,color=COL[s],alpha=.10,linewidth=0)
-        else: ax.errorbar(xx,yy,yerr=sd,color=COL[s],ls=LS[t],marker=MK[t],ms=4,capsize=2,lw=1.35)
+            step=max(1,len(xx)//10)
+            ax.plot(xx,yy,color=COL[s],ls=LS[t],lw=1.4,marker=MK[s],markerfacecolor='white' if t=='constant' else COL[s],markevery=(i*step//4,step),ms=3.5); ax.fill_between(xx,yy-sd,yy+sd,color=COL[s],alpha=.10,linewidth=0)
+        else: ax.errorbar(xx,yy,yerr=sd,color=COL[s],ls=LS[t],marker=MK[s],markerfacecolor='white' if t=='constant' else COL[s],ms=4,capsize=2,lw=1.35)
 
 def bars(ax,frame,m,exs,scale=1):
     x=np.arange(len(exs)); width=.19
     for i,((s,t),col,hatch) in enumerate(zip(ENV,EC,HATCH)):
         g=frame[(frame.spatial==s)&(frame.season==t)].groupby('exchange')[m].agg(['mean','std']).reindex(exs)
-        ax.bar(x+(i-1.5)*width,g['mean']*scale,width,yerr=g['std']*scale,capsize=2,color=col,alpha=.84 if i%2==0 else 1,edgecolor='white' if not hatch else '#333333',hatch=hatch,linewidth=.5,error_kw={'elinewidth':.8})
+        ax.bar(x+(i-1.5)*width,g['mean']*scale,width,yerr=g['std']*scale,capsize=2,color=col,edgecolor='#333333',hatch=hatch,linewidth=.5,error_kw={'elinewidth':.8})
     ax.set_xticks(x,[SHORT[e] for e in exs],rotation=24,ha='right')
 
 def main():
@@ -127,7 +128,7 @@ def main():
         ax=axs[1,i]; axstyle(ax,f'({chr(99+i)}) {lab}: final year','Lineages' if i==0 else 'Share (%)'); bars(ax,last,m,ALL,sc); ax.set_ylim(bottom=0)
     # combined legend: line styles and bars use same environment mapping
     line_legend=env_handles(); bar_legend=env_handles(True)
-    for h in line_legend: h.set_marker(''); h.set_label(h.get_label()+' (a,b)')
+    for h in line_legend: h.set_label(h.get_label()+' (a,b)')
     for h in bar_legend: h.set_label(h.get_label()+' (c,d)')
     save(fig,out,'lineage_structure_5years.png',line_legend+bar_legend,bottom=.20,hspace=.43)
     # 4: 500-step (~50-day) nonoverlapping blocks, last block 250 steps.
@@ -156,15 +157,15 @@ def main():
         ax=axs[0,i]; axstyle(ax,f'({chr(97+i)}) {t.capitalize()}: change per selected locus','Changed / selected (%)'); x=np.arange(8); width=.34
         for j,(typ,offset) in enumerate([(False,-width/2),(True,width/2)]):
             g=v[(v.season==t)&(v.cross_founder==typ)].groupby(['exchange','spatial']).changed_per_selected_locus.agg(['mean','std']).reindex(list(product(ENABLED,['random','patch4'])))
-            ax.bar(x+offset,g['mean']*100,width,yerr=g['std']*100,color=[COL[z] for z in ['random','patch4']]*4,edgecolor='#333333',hatch='//' if not typ else '',linewidth=.55,capsize=2,error_kw={'elinewidth':.8})
+            ax.bar(x+offset,g['mean']*100,width,yerr=g['std']*100,color=[EC[0],EC[2]]*4,edgecolor='#333333',hatch='//' if not typ else '',linewidth=.55,capsize=2,error_kw={'elinewidth':.8})
         ax.set_xticks(x,[f'{label}\n{l}' for label in ['High','Mid','Evol. 0','Evol. R'] for l in ['R','P']],rotation=0,ha='center',fontsize=9); ax.set_ylim(0,50)
     ax=axs[1,0]; axstyle(ax,'(c) Cross-lineage share of selected loci','Cross selected / all selected (%)'); bars(ax,rel.reset_index(),'w',ENABLED,100); ax.set_ylim(0,100)
     ax=axs[1,1]; axstyle(ax,'(d) Decomposition of random minus 4-patch','Difference (pp)',True); x=np.arange(8); width=.25; g=dec.groupby(['exchange','season'])[['gap','composition','within_type_rate']].agg(['mean','std']).reindex(list(product(ENABLED,['constant','seasonal'])))
-    colors=['#444444','#D2A05B','#805D9F']
+    colors=['#555555','#E5C991','#A68CB9']
     for i,(m,c) in enumerate(zip(['gap','composition','within_type_rate'],colors)):
-        ax.bar(x+(i-1)*width,g[(m,'mean')]*100,width,yerr=g[(m,'std')]*100,color=c,capsize=2,error_kw={'elinewidth':.8})
+        ax.bar(x+(i-1)*width,g[(m,'mean')]*100,width,yerr=g[(m,'std')]*100,color=c,edgecolor='#444444',linewidth=.5,capsize=2,error_kw={'elinewidth':.8})
     ax.set_xticks(x,[f'{label}\n{l}' for label in ['High','Mid','Evol. 0','Evol. R'] for l in ['C','S']],rotation=0,ha='center',fontsize=9)
-    handles=[Patch(facecolor=c,edgecolor='#333333' if h else c,hatch=h,label=l+' (c)') for c,h,l in zip(EC,HATCH,EL)]+[Patch(facecolor='white',edgecolor='#444444',hatch='//',label='Same founder (a,b)'),Patch(facecolor='#777777',label='Different founders (a,b)')]+[Patch(facecolor=c,label=l) for c,l in zip(colors,['Total gap','Composition','Within-type rate'])]
+    handles=[Patch(facecolor=c,edgecolor='#333333',hatch=h,label=l+' (c)') for c,h,l in zip(EC,HATCH,EL)]+[Patch(facecolor='white',edgecolor='#444444',hatch='//',label='Same founder (a,b)'),Patch(facecolor='#777777',label='Different founders (a,b)')]+[Patch(facecolor=c,edgecolor='#444444',linewidth=.5,label=l) for c,l in zip(colors,['Total gap','Composition','Within-type rate'])]
     save(fig,out,'within_cross_lineage_genetic_change.png',handles,ncol=3,bottom=.19,hspace=.50,left=.09)
     # Supporting CSVs for table construction: sample SD, n and mean, no rounding.
     # Exact final-year flow: year 5 starts at 14600, a 100-step boundary.

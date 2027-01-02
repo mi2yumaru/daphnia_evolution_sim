@@ -93,11 +93,12 @@ def series(stats, spatial, season, metric, last_year=False):
     return x, data[(metric, 'mean')].to_numpy(), data[(metric, 'std')].to_numpy()
 
 
-def draw_band(ax, x, mean, sd, color, label, linestyle='-'):
+def draw_band(ax, x, mean, sd, color, label, linestyle='-', marker=None, markevery=None):
     ax.fill_between(x, np.maximum(0, mean - sd), mean + sd,
                     color=color, alpha=0.17, linewidth=0)
     ax.plot(x, mean, color=color, label=label,
-            linestyle=linestyle, linewidth=1.5)
+            linestyle=linestyle, linewidth=1.5, marker=marker,
+            markevery=markevery, markersize=4, markeredgewidth=.8)
 
 
 def save(fig, output_dir, name):
@@ -146,7 +147,9 @@ def plot_resources(stats, output_dir):
     ]:
         for spatial in SPATIAL:
             x, mean, sd = series(stats, spatial, 'seasonal', metric, True)
-            draw_band(ax, x, mean, sd, **SPATIAL_STYLE[spatial])
+            draw_band(ax, x, mean, sd, **SPATIAL_STYLE[spatial],
+                      marker='o' if spatial == 'random' else '^',
+                      markevery=(0 if spatial == 'random' else 22, 45))
         ax.set_title(panel, loc='left')
         ax.set_ylabel(ylabel)
     for ax in axes:

@@ -3,6 +3,7 @@ Run: python plot_section6_4_traits.py
 The script does not run simulations or modify input data.
 """
 from pathlib import Path
+import argparse
 from itertools import product
 import numpy as np
 import pandas as pd
@@ -36,7 +37,7 @@ COLORS = {'random': '#397DB8', 'patch4': '#40834E'}
 SP_NAMES = {'random': 'Random', 'patch4': '4-patch'}
 SE_NAMES = {'constant': 'Constant', 'seasonal': 'Seasonal'}
 LINES = {'constant': '--', 'seasonal': '-'}
-MARKERS = {'constant': 'o', 'seasonal': 's'}
+MARKERS = {'random': 'o', 'patch4': '^'}
 GEN_GRID = np.arange(5, 101, 5)
 
 
@@ -115,15 +116,17 @@ def summary(d, col, x):
     return z
 
 
-def annual_line(ax, data, col, color, ls, marker, offset=0):
+def annual_line(ax, data, col, color, ls, marker, offset=0, markerfacecolor=None):
     z = summary(data, col, 'year')
     ax.errorbar(z.index.to_numpy()+offset, z['mean'], yerr=z['std'], color=color,
                 linestyle=ls, marker=marker, ms=4, lw=1.5, elinewidth=.85,
+                markerfacecolor=color if markerfacecolor is None else markerfacecolor,
                 capsize=2, alpha=.94)
 
 
 def env_handles():
-    return [Line2D([0],[0],color=COLORS[s],ls=LINES[t],marker=MARKERS[t],ms=4,
+    return [Line2D([0],[0],color=COLORS[s],ls=LINES[t],marker=MARKERS[s],ms=4,
+                   markerfacecolor="white" if t=="constant" else COLORS[s],
                    label=f'{SP_NAMES[s]} / {SE_NAMES[t]}') for s,t in ENV]
 
 
@@ -141,13 +144,14 @@ def fig1(annual):
             for k,t in enumerate(SEASONS):
                 for l,e in enumerate(PAIRS[0]):
                     annual_line(ax,select(annual,s,t,e),col,COLORS[s] if l==0 else '#777777',
-                                LINES[t],MARKERS[t],offset=(-.09+.12*k+.06*l))
+                                LINES[t],MARKERS[s] if l==0 else "D",offset=(-.09+.12*k+.06*l),
+                                markerfacecolor="white" if t=="constant" else (COLORS[s] if l==0 else "#777777"))
             year_axis(ax)
     for j in range(2):
         hi=max(a.get_ylim()[1] for a in axs[:,j]); [a.set_ylim(0,hi) for a in axs[:,j]]
-    h=[Line2D([0],[0],color=COLORS[s],lw=2,label=f'Enabled / {SP_NAMES[s]}') for s in SPATIAL]
-    h+=[Line2D([0],[0],color='#777777',lw=2,label='Disabled (zero initial)')]
-    h+=[Line2D([0],[0],color='#333333',ls=LINES[t],marker=MARKERS[t],label=SE_NAMES[t]) for t in SEASONS]
+    h=[Line2D([0],[0],color=COLORS[s],lw=2,marker=MARKERS[s],label=f'Enabled / {SP_NAMES[s]}') for s in SPATIAL]
+    h+=[Line2D([0],[0],color='#777777',lw=2,marker='D',label='Disabled (zero initial)')]
+    h+=[Line2D([0],[0],color='#333333',ls=LINES[t],marker='o',markerfacecolor='white' if t=='constant' else '#333333',label=SE_NAMES[t]) for t in SEASONS]
     save(fig,'exchange_traits_zero_initial_5years',h,ncol=3,bottom=.15)
 
 
@@ -191,12 +195,15 @@ def diff_plot(d, x, name, xlabel, daily=False):
                 z=summary(p[(p.spatial==s)&(p.season==t)],col,x)
                 xx=z.index.to_numpy(float); y=z['mean'].to_numpy(float); sd=z['std'].to_numpy(float)
                 ax.plot(xx,y,color=COLORS[s],ls=LINES[t],lw=1.35,
-                        marker=None if daily else MARKERS[t],ms=3)
+                        marker=MARKERS[s],ms=3,
+                        markerfacecolor='white' if t=='constant' else COLORS[s],
+                        markevery=(ENV.index((s,t))*30, 180) if daily else None)
                 if daily:
                     # Unsmoothed daily mean; display the paired SD at selected
                     # actual days to avoid four overlapping full-length bands.
                     ix=np.array([364,729,1094,1459,1824])
-                    ax.errorbar(xx[ix],y[ix],yerr=sd[ix],fmt=MARKERS[t],ms=3,
+                    ax.errorbar(xx[ix],y[ix],yerr=sd[ix],fmt=MARKERS[s],ms=3,
+                                markerfacecolor='white' if t=='constant' else COLORS[s],
                                 color=COLORS[s],elinewidth=.8,capsize=2,alpha=.8)
                 else:
                     ax.fill_between(xx,y-sd,y+sd,color=COLORS[s],alpha=.075,linewidth=0)
@@ -216,7 +223,8 @@ def fig4(annual):
             ax.set_title(f'({chr(97+2*i+j)}) {INIT_LABELS[i]}: '+['probability','fraction'][j],loc='left',pad=7)
             for s,t in ENV:
                 k=ENV.index((s,t))
-                annual_line(ax,select(annual,s,t,e),col,COLORS[s],LINES[t],MARKERS[t],offset=(k-1.5)*.06)
+                annual_line(ax,select(annual,s,t,e),col,COLORS[s],LINES[t],MARKERS[s],offset=(k-1.5)*.06,
+                            markerfacecolor='white' if t=='constant' else COLORS[s])
             year_axis(ax)
     for j in range(2):
         hi=max(a.get_ylim()[1] for a in axs[:,j]); [a.set_ylim(0,hi) for a in axs[:,j]]
@@ -242,6 +250,13 @@ def at_generation(d):
 
 
 def main():
+    global OUTPUT_DIR, INPUT_CSV
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', type=Path, default=OUTPUT_DIR)
+    parser.add_argument('--input', type=Path, default=INPUT_CSV)
+    args = parser.parse_args()
+    OUTPUT_DIR = args.output_dir
+    INPUT_CSV = args.input
     setup_style();d,annual=read_data();g=at_generation(d)
     fig1(annual);fig2(annual)
     diff_plot(d,'day','exchange_traits_paired_difference_daily','Simulation day',daily=True)

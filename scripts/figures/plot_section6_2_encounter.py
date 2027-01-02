@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import argparse
 
 import matplotlib
 matplotlib.use("Agg")
@@ -22,6 +23,11 @@ if not DATA_ROOT.is_dir():
 
 INPUT_CSV = DATA_ROOT / "section6_2_daily_by_seed.csv.gz"
 OUTPUT_DIR = ROOT / "results" / "thesis_figures"
+parser = argparse.ArgumentParser(description='Create Section 6.2 figures.')
+parser.add_argument('--input', type=Path, default=INPUT_CSV)
+parser.add_argument('--output-dir', type=Path, default=OUTPUT_DIR)
+args = parser.parse_args()
+INPUT_CSV, OUTPUT_DIR = args.input, args.output_dir
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 DAYS_PER_YEAR = 365
@@ -407,6 +413,9 @@ for spatial in ["random", "patch4"]:
         mean,
         color=color,
         linewidth=1.8,
+        marker="o" if spatial == "random" else "^",
+        markevery=(0 if spatial == "random" else 22, 45),
+        markersize=4, markeredgewidth=.8,
         label=spatial_label(spatial),
     )
 
@@ -453,6 +462,9 @@ for spatial in ["random", "patch4"]:
         mean,
         color=color,
         linewidth=1.8,
+        marker="o" if spatial == "random" else "^",
+        markevery=(0 if spatial == "random" else 22, 45),
+        markersize=4, markeredgewidth=.8,
         label=spatial_label(spatial),
     )
 
@@ -490,13 +502,13 @@ spatial_handles = [
     Line2D(
         [0], [0],
         color=COLOR_RANDOM,
-        linewidth=1.8,
+        linewidth=1.8, marker="o", markersize=4,
         label="Random",
     ),
     Line2D(
         [0], [0],
         color=COLOR_PATCH,
-        linewidth=1.8,
+        linewidth=1.8, marker="^", markersize=4,
         label="4-patch",
     ),
 ]

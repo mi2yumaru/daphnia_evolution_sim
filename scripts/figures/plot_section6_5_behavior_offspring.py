@@ -4,6 +4,7 @@ Inputs are read-only; no simulations are run. Error bars/bands are sample SD
 across trials (not individuals or confidence intervals).
 """
 from pathlib import Path
+import argparse
 from itertools import product
 import numpy as np
 import pandas as pd
@@ -27,9 +28,9 @@ EX = ('none','fixed_100_50','fixed_50_25','evolvable_zero','evolvable_random')
 EX_NAMES = ('Fixed (100%, 50%)','Fixed (50%, 25%)','Evolvable (zero)','Evolvable (random)')
 GROUP = ('no_exchange','exchange_no_change','effective_exchange')
 GROUP_NAMES = ('No exchange','Exchange without change','Effective exchange')
-GC = ('#A1A1AA','#D2A05B','#40834E')
+GC = ('#D9D9DE','#D2A05B','#40834E')
 COL = {'random':'#397DB8','patch4':'#40834E'}
-LS = {'constant':'--','seasonal':'-'}; MK = {'constant':'o','seasonal':'s'}
+LS = {'constant':'--','seasonal':'-'}; MK = {'random':'o','patch4':'^'}
 SP_NAME = {'random':'Random','patch4':'4-patch'}
 EL = ['R-C','R-S','P-C','P-S']
 K = ['spatial','season','exchange','seed']
@@ -96,7 +97,7 @@ def save(fig,name,handles,ncol=4,bottom=.12,top=.96,hspace=.40,wspace=.35,left=.
     p=OUT/(name+'.png'); fig.savefig(p,dpi=300,bbox_inches='tight',facecolor='white'); plt.close(fig); print('Saved:',p)
 
 def env_handles(seasonal_only=False):
-    return [Line2D([0],[0],color=COL[s],ls=LS[t],marker=None if seasonal_only else MK[t],lw=1.7,label=SP_NAME[s] if seasonal_only else SP_NAME[s]+' / '+t.capitalize()) for s,t in ENV if not seasonal_only or t=='seasonal']
+    return [Line2D([0],[0],color=COL[s],ls=LS[t],marker=MK[s],markerfacecolor='white' if t=='constant' else COL[s],lw=1.7,ms=4,label=SP_NAME[s] if seasonal_only else SP_NAME[s]+' / '+t.capitalize()) for s,t in ENV if not seasonal_only or t=='seasonal']
 
 def group_handles():
     return [Patch(facecolor=c,edgecolor='#444444',linewidth=.5,label=n) for c,n in zip(GC,GROUP_NAMES)]
@@ -115,7 +116,7 @@ def fig1(d):
         axstyle(ax,f'({chr(97+i)}) {n}','Trait value')
         for j,(s,t) in enumerate(ENV):
             z=stats(subset(annual,s,t),c,'year',50)
-            ax.errorbar(z.index+(j-1.5)*.055,z['mean'],yerr=z['std'],color=COL[s],ls=LS[t],marker=MK[t],ms=4,lw=1.5,capsize=2,elinewidth=.85)
+            ax.errorbar(z.index+(j-1.5)*.055,z['mean'],yerr=z['std'],color=COL[s],ls=LS[t],marker=MK[s],markerfacecolor='white' if t=='constant' else COL[s],ms=4,lw=1.5,capsize=2,elinewidth=.85)
         ax.set_xticks(range(1,6));ax.set_xlim(.7,5.3);ax.set_xlabel('Year');ax.set_ylim(0,max(ax.get_ylim()[1],.05));ax.yaxis.set_major_locator(MaxNLocator(5))
     save(fig,'behavior_traits_5years',env_handles(),ncol=2,bottom=.15)
 
@@ -127,7 +128,7 @@ def fig2(d):
         axstyle(ax,f'({chr(97+i)}) {n}',u)
         for s in SP:
             a=stats(subset(z,s,'seasonal'),c,'day_of_year',50);x=a.index.to_numpy();m=a['mean'].to_numpy();sd=a['std'].to_numpy()
-            ax.plot(x,m,color=COL[s],lw=1.4);ax.fill_between(x,np.maximum(0,m-sd),m+sd,color=COL[s],alpha=.15,lw=0)
+            ax.plot(x,m,color=COL[s],lw=1.4,marker=MK[s],markevery=(0 if s=='random' else 22,45),ms=4);ax.fill_between(x,np.maximum(0,m-sd),m+sd,color=COL[s],alpha=.15,lw=0)
         ax.set_xlim(1,365);ax.set_xticks([1,90,180,270,365]);ax.set_xlabel('Day in year 5');ax.set_ylim(0,ax.get_ylim()[1]);ax.yaxis.set_major_locator(MaxNLocator(5))
     save(fig,'behavior_energy_seasonal',env_handles(True),ncol=2,bottom=.12)
 
@@ -164,7 +165,7 @@ def fig4(common):
         for j,(s,t) in enumerate(ENV):
             zz=subset(p,s,t);zz=zz[zz.horizon_steps<400] if i==0 else zz
             a=stats(zz,c,'horizon_steps',40);x=np.arange(len(a))+(j-1.5)*.05
-            ax.errorbar(x,a['mean'],yerr=a['std'],color=COL[s],ls=LS[t],marker=MK[t],ms=4,lw=1.5,capsize=2,elinewidth=.85)
+            ax.errorbar(x,a['mean'],yerr=a['std'],color=COL[s],ls=LS[t],marker=MK[s],markerfacecolor='white' if t=='constant' else COL[s],ms=4,lw=1.5,capsize=2,elinewidth=.85)
         h=[100,200] if i==0 else [100,200,400];ax.set_xticks(range(len(h)),h);ax.set_xlim(-.25,len(h)-.75);ax.set_xlabel('Follow-up (steps)');ax.yaxis.set_major_locator(MaxNLocator(5))
     save(fig,'offspring_outcome_difference_horizons',env_handles(),ncol=2,bottom=.15)
     print('Mean offspring contrasts (effective - no exchange):')
@@ -190,18 +191,23 @@ def fig5(full,phase):
         ax.set_xticks(range(5),['All','Low','Middle','High','Adjusted']);ax.set_ylim(0,100);ax.set_xlim(-.55,4.55);ax.axvline(3.5,color='#777777',ls=':',lw=.8)
         ax=axs[1,j];axstyle(ax,f'({chr(99+j)}) {SP_NAME[s]}: birth timing','Births (%)')
         bottom=np.zeros(3)
-        for p,c in zip(PHASES,['#C49A66','#A1A1AA','#397DB8']):
+        for p,c in zip(PHASES,['#E7D1A7','#A1A1AA','#397DB8']):
             v=np.array([comp[(comp.spatial==s)&(comp.supply_phase==p)&(comp.birth_exchange_group==g)].share.mean() for g in GROUP]);ax.bar(range(3),v,bottom=bottom,color=c,edgecolor='white',width=.65)
             for k,x in enumerate(v):
                 if x>=7:ax.text(k,bottom[k]+x/2,f'{x:.1f}%',ha='center',va='center',fontsize=9,color='white' if p=='high' else '#222222')
             bottom+=v
         ax.set_xticks(range(3),['No\nexchange','Without\nchange','Effective\nexchange']);ax.set_ylim(0,100)
-    handles=[Patch(facecolor=GC[k],edgecolor='#444444',label=GROUP_NAMES[k]) for k in [0,2]]+[Patch(facecolor=c,label=p.capitalize()+' supply') for p,c in zip(PHASES,['#C49A66','#A1A1AA','#397DB8'])]
+    handles=[Patch(facecolor=GC[k],edgecolor='#444444',label=GROUP_NAMES[k]) for k in [0,2]]+[Patch(facecolor=c,label=p.capitalize()+' supply') for p,c in zip(PHASES,['#E7D1A7','#A1A1AA','#397DB8'])]
     save(fig,'offspring_survival_birth_supply_phase',handles,ncol=3,bottom=.17,hspace=.50,wspace=.32)
     print('Raw and phase-standardized survival contrasts (pp):')
     print(pd.DataFrame({'raw':rawp.effective_exchange-rawp.no_exchange,'standardized':standard.effective_exchange-standard.no_exchange}).groupby(level='spatial').agg(['mean','std']).to_string())
 
 def main():
+    global OUT
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', type=Path, default=OUT)
+    args = parser.parse_args()
+    OUT = args.output_dir
     style();d,full,common,phase=load()
     fig1(d);fig2(d);fig3(full);fig4(common);fig5(full,phase)
     print('Done: five figures. Inputs unchanged.')

@@ -47,7 +47,7 @@ ENV = list(product(("random", "patch4"), ("constant", "seasonal")))
 EN = ["Random-C", "Random-S", "4P-C", "4P-S"]
 SHORT = ["R-C", "R-S", "4P-C", "4P-S"]
 COL = ["#397DB8", "#397DB8", "#40834E", "#40834E"]
-MARK = ["o", "s", "o", "s"]
+MARK = ["o", "o", "^", "^"]
 EX = ["none", "fixed_100_50", "fixed_50_25", "evolvable_zero", "evolvable_random"]
 ENABLED = EX[1:]
 ZERO = "zero_initial_exchange_disabled"
@@ -76,7 +76,7 @@ METRICS = ["survival_pct", "offspring_per_birth", "reproduction_pct"]
 MAIN_N = 30
 MIN_SEEDS = 8
 SENSITIVITY = (10, MAIN_N, 50, 100)
-WITHIN_COLOR, BETWEEN_COLOR = "#7199B9", "#C5874E"
+WITHIN_COLOR, BETWEEN_COLOR = "#397DB8", "#E5C991"
 
 
 def require(ok, message):

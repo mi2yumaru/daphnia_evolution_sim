@@ -4,6 +4,7 @@ Run from the repository root: python scripts/figures/plot_section6_3_exchange.py
 No simulation is run and no input files are modified.
 """
 from pathlib import Path
+import argparse
 from itertools import product
 
 import numpy as np
@@ -36,6 +37,7 @@ COUNTS = ['birth_count', 'gene_exchange_eligible_count',
           'gene_exchange_selected_loci_count', 'gene_exchange_changed_bit_count']
 B, C, X, Y, L, M = COUNTS
 COLORS = {'random': '#397DB8', 'patch4': '#40834E'}
+BAR_COLORS = {'random': '#397DB8', 'patch4': '#B6D4B0'}
 LABELS = {'random': 'Random', 'patch4': '4-patch'}
 ENV = list(product(SPATIAL, SEASONS))
 ENV_TICKS = ['R-C', 'R-S', 'P-C', 'P-S']
@@ -43,7 +45,7 @@ TITLES = dict(zip(EXCHANGES, ['Fixed (100%, 50%)', 'Fixed (50%, 25%)',
                               'Evolvable (zero)', 'Evolvable (random)']))
 SHORT = dict(zip(EXCHANGES, ['Fixed\n(100%, 50%)', 'Fixed\n(50%, 25%)',
                              'Evolvable\n(zero)', 'Evolvable\n(random)']))
-MARKERS = {'constant': 'o', 'seasonal': 's'}
+MARKERS = {'random': 'o', 'patch4': '^'}
 LINES = {'constant': '--', 'seasonal': '-'}
 METRICS = ['event_birth', 'effective_birth', 'changed_selected', 'changed_birth']
 
@@ -130,7 +132,7 @@ def save(fig, name):
 
 def draw_bar(ax, x, mean, sd, color, width, hollow=False):
     ax.bar(x, mean, width=width, yerr=sd,
-           facecolor='white' if hollow else color, edgecolor=color,
+           facecolor=color, edgecolor='#333333',
            hatch='///' if hollow else None, linewidth=0.9,
            error_kw={'ecolor': '#333333', 'elinewidth': 0.9,
                      'capsize': 2.5, 'capthick': 0.9})
@@ -154,7 +156,7 @@ def plot_event_effective(final):
             for metric, offset, hollow in [('event_birth', -0.17, True),
                                              ('effective_birth', 0.17, False)]:
                 m, sd = get(final, ex, spatial, season, metric)
-                draw_bar(ax, i + offset, m, sd, COLORS[spatial], 0.32, hollow)
+                draw_bar(ax, i + offset, m, sd, BAR_COLORS[spatial], 0.32, hollow)
         panel_title(ax, letter, TITLES[ex])
         ax.set_xticks(range(4), ENV_TICKS)
         ax.set_xlim(-0.55, 3.55)
@@ -163,7 +165,7 @@ def plot_event_effective(final):
         ax.set_yticks(np.arange(0, 101, 25))
     for ax in axes[:, 0]:
         ax.set_ylabel('Births (%)')
-    handles = [Patch(facecolor=COLORS[s], edgecolor=COLORS[s], label=LABELS[s]) for s in SPATIAL]
+    handles = [Patch(facecolor=BAR_COLORS[s], edgecolor="#333333", label=LABELS[s]) for s in SPATIAL]
     handles += [Patch(facecolor='white', edgecolor='#555555', hatch='///', label='Exchange births'),
                 Patch(facecolor='#555555', label='Effective exchange births')]
     fig.legend(handles=handles, loc='lower center', ncol=2, frameon=False,
@@ -178,7 +180,7 @@ def grouped_env_bars(ax, final, exchanges, metric):
         for j, (spatial, season) in enumerate(ENV):
             m, sd = get(final, ex, spatial, season, metric)
             draw_bar(ax, i + (j - 1.5) * 0.19, m, sd,
-                     COLORS[spatial], 0.17, season == 'constant')
+                     BAR_COLORS[spatial], 0.17, season == 'constant')
             high = max(high, m + sd)
     ax.set_xticks(range(len(exchanges)), [SHORT[e] for e in exchanges])
     ax.set_xlim(-0.55, len(exchanges) - 0.45)
@@ -205,7 +207,7 @@ def plot_genetic_change(final):
         panel_title(ax, letter, title)
         ax.set_ylabel('Loci per birth')
         upper_limit(ax, high, step)
-    handles = [Patch(facecolor=COLORS[s], edgecolor=COLORS[s], label=LABELS[s]) for s in SPATIAL]
+    handles = [Patch(facecolor=BAR_COLORS[s], edgecolor="#333333", label=LABELS[s]) for s in SPATIAL]
     handles += [Patch(facecolor='white', edgecolor='#555555', hatch='///', label='Constant supply'),
                 Patch(facecolor='#555555', label='Seasonal supply')]
     fig.legend(handles=handles, loc='lower center', ncol=2, frameon=False,
@@ -226,7 +228,8 @@ def plot_yearly(yearly):
                 m = a[metric, 'mean'].to_numpy()
                 sd = a[metric, 'std'].to_numpy()
                 ax.errorbar(a.index.to_numpy(), m, yerr=sd, color=COLORS[spatial],
-                            linestyle=LINES[season], marker=MARKERS[season],
+                            linestyle=LINES[season], marker=MARKERS[spatial],
+                            markerfacecolor="white" if season == "constant" else COLORS[spatial],
                             linewidth=1.4, markersize=3.5, capsize=2.5, elinewidth=0.9)
                 high = max(high, float(np.max(m + sd)))
             panel_title(ax, 'abcd'[i*2+j], f'{"Zero" if i == 0 else "Random"} init.: {title.lower()}')
@@ -238,9 +241,9 @@ def plot_yearly(yearly):
         axes[i, 0].set_ylabel('Births (%)')
     for ax in axes[-1, :]:
         ax.set_xlabel('Year')
-    handles = [Line2D([0], [0], color=COLORS[s], linewidth=1.5, label=LABELS[s]) for s in SPATIAL]
-    handles += [Line2D([0], [0], color='#333333', linestyle=LINES[t], marker=MARKERS[t],
-                       label='Constant supply' if t == 'constant' else 'Seasonal supply') for t in SEASONS]
+    handles = [Line2D([0], [0], color=COLORS[s], linestyle=LINES[t], marker=MARKERS[s],
+                      markerfacecolor='white' if t == 'constant' else COLORS[s], markersize=4,
+                      label=f'{LABELS[s]} / {t.capitalize()}') for s, t in ENV]
     fig.legend(handles=handles, loc='lower center', ncol=2, frameon=False,
                bbox_to_anchor=(0.5, 0.005))
     fig.tight_layout(rect=(0, 0.12, 1, 1))
@@ -258,7 +261,8 @@ def plot_seasonal(daily):
             sd = a['std'].to_numpy(dtype=float)
             ax.fill_between(x, np.maximum(0, m - sd), m + sd,
                             color=COLORS[spatial], alpha=0.17, linewidth=0)
-            ax.plot(x, m, color=COLORS[spatial], linewidth=1.25)
+            ax.plot(x, m, color=COLORS[spatial], linewidth=1.25, marker=MARKERS[spatial],
+                    markevery=(0 if spatial == "random" else 22, 45), markersize=4)
             high = max(high, float(np.nanmax(m + sd)))
         panel_title(ax, letter, TITLES[ex])
         style_axis(ax)
@@ -269,7 +273,7 @@ def plot_seasonal(daily):
         ax.set_ylabel('Changed loci per birth')
     for ax in axes[-1, :]:
         ax.set_xlabel('Day of the final year')
-    handles = [Line2D([0], [0], color=COLORS[s], linewidth=1.5, label=LABELS[s]) for s in SPATIAL]
+    handles = [Line2D([0], [0], color=COLORS[s], linewidth=1.5, marker=MARKERS[s], markersize=4, label=LABELS[s]) for s in SPATIAL]
     fig.legend(handles=handles, loc='lower center', ncol=2, frameon=False,
                bbox_to_anchor=(0.5, 0.005))
     fig.tight_layout(rect=(0, 0.075, 1, 1))
@@ -277,6 +281,13 @@ def plot_seasonal(daily):
 
 
 def main():
+    global OUTPUT_DIR, INPUT_CSV
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', type=Path, default=OUTPUT_DIR)
+    parser.add_argument('--input', type=Path, default=INPUT_CSV)
+    args = parser.parse_args()
+    OUTPUT_DIR = args.output_dir
+    INPUT_CSV = args.input
     setup_style()
     yearly, final, daily = read_data()
     plot_event_effective(final)
